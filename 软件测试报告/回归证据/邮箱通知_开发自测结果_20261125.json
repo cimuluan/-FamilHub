@@ -1,0 +1,66 @@
+{
+  "passed": 10,
+  "failed": 0,
+  "results": [
+    {
+      "id": "MAIL-01",
+      "title": "邮箱管理仅超管可进（正常账号 / 服务器管理员 403）",
+      "status": "PASS",
+      "detail": "role=3 与服务器管理员均 403，超管 200"
+    },
+    {
+      "id": "MAIL-02",
+      "title": "SMTP 配置持久化且授权码不明文回显 / 不入库 / 不进审计",
+      "status": "PASS",
+      "detail": "配置可回读，授权码仅密文，审计日志脱敏"
+    },
+    {
+      "id": "MAIL-03",
+      "title": "测试邮件发送成功且正文送达",
+      "status": "PASS",
+      "detail": "本地假 SMTP 收到 1 封测试邮件"
+    },
+    {
+      "id": "MAIL-04",
+      "title": "管理员批量绑定：合法写入、非法整批拒绝",
+      "status": "PASS",
+      "detail": "合法批量写入；一条非法整批 400 且不落库"
+    },
+    {
+      "id": "MAIL-05",
+      "title": "用户自助绑定只改自己，非法格式 400",
+      "status": "PASS",
+      "detail": "忽略传入 id，只改本人；非法格式 400"
+    },
+    {
+      "id": "MAIL-06",
+      "title": "公告发信主链路：只发给已绑定且启用成员，正文净化",
+      "status": "PASS",
+      "detail": "公告 #18 发信成功，正文净化通过"
+    },
+    {
+      "id": "MAIL-07",
+      "title": "request_id 幂等：重复发布不建新公告、不重复发信",
+      "status": "PASS",
+      "detail": "同 request_id 返回已发布公告，无新增公告与邮件"
+    },
+    {
+      "id": "MAIL-08",
+      "title": "SMTP 失败隔离：发信失败不影响公告发布",
+      "status": "PASS",
+      "detail": "公告发布成功，失败只记录在发信队列"
+    },
+    {
+      "id": "MAIL-10",
+      "title": "站内信同步外部邮件：只发给已绑定邮箱的启用成员",
+      "status": "PASS",
+      "detail": "站内信入站内箱 + 外部邮件 1 封"
+    },
+    {
+      "id": "MAIL-09",
+      "title": "MAIL_SECRET 缺失降级：邮件 503，公告发布照常",
+      "status": "PASS",
+      "detail": "邮件接口 503，公告仍 200"
+    }
+  ]
+}

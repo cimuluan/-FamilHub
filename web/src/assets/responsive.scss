@@ -1,0 +1,167 @@
+/* ============================================
+   Global Responsive Styles - Mobile Adaptation
+   Breakpoints: mobile <768px, tablet 768-992px
+   ============================================ */
+
+/* ---- Mobile Detection Flag ---- */
+body {
+  --is-mobile: 0;
+}
+
+@media (max-width: 768px) {
+  body {
+    --is-mobile: 1;
+  }
+
+  /* ---- Page Container ---- */
+  .page-container {
+    padding: var(--sp-4);
+  }
+
+  .page-header {
+    margin-bottom: var(--sp-3);
+
+    h2 {
+      font-size: 20px;
+    }
+  }
+
+  /* ---- Card Box ---- */
+  .card-box {
+    padding: var(--sp-4);
+    margin-bottom: var(--sp-3);
+    border-radius: var(--radius-md);
+  }
+
+  /* ---- Element Plus Col: force full width on mobile ---- */
+  .el-row > .el-col {
+    max-width: 100%;
+    flex: 0 0 100%;
+  }
+
+  /* But keep stat grids 2-col if explicitly marked */
+  .el-row.mobile-grid-2 > .el-col {
+    max-width: 50%;
+    flex: 0 0 50%;
+  }
+
+  /* ---- Element Plus Dialog: full width on mobile ---- */
+  .el-dialog {
+    width: 92% !important;
+    margin: 4vh auto !important;
+  }
+
+  .el-dialog__body {
+    padding: 14px;
+    max-height: 65vh;
+    overflow-y: auto;
+  }
+
+  /* ---- Element Plus Table: horizontal scroll ---- */
+  .el-table {
+    width: 100% !important;
+
+    .el-table__inner-wrapper {
+      overflow-x: auto;
+    }
+  }
+
+  /* ---- Element Plus Form: label on top ---- */
+  .el-form-item {
+    flex-direction: column;
+
+    .el-form-item__label {
+      text-align: left;
+      padding: 0 0 6px;
+      line-height: 1.5;
+    }
+
+    .el-form-item__content {
+      margin-left: 0 !important;
+    }
+  }
+
+  /* ---- Element Plus Tabs ---- */
+  .el-tabs__nav-scroll {
+    overflow-x: auto;
+  }
+
+  .el-tabs__item {
+    padding: 0 12px;
+    font-size: 14px;
+  }
+
+  /* ---- Element Plus Pagination: compact ---- */
+  .el-pagination {
+    .el-pagination__sizes,
+    .el-pagination__jump {
+      display: none;
+    }
+
+    .el-pager li {
+      min-width: 28px;
+    }
+  }
+
+  /* ---- Element Plus Button: compact ---- */
+  .el-button {
+    padding: 8px 14px;
+    font-size: 13px;
+  }
+
+  .el-button--small {
+    padding: 6px 10px;
+  }
+
+  /* ---- Element Plus Input/Select ---- */
+  .el-input__inner,
+  .el-textarea__inner {
+    font-size: 14px;
+  }
+
+  /* ---- Element Plus Descriptions ---- */
+  .el-descriptions {
+    .el-descriptions__label {
+      width: 80px;
+    }
+  }
+
+  /* ---- Element Plus Tag ---- */
+  .el-tag {
+    font-size: 12px;
+  }
+
+  /* ---- Element Plus Dropdown ---- */
+  .el-dropdown-menu {
+    min-width: 140px;
+  }
+}
+
+/* ---- Tablet (768px - 992px) ---- */
+@media (min-width: 769px) and (max-width: 992px) {
+  .page-container {
+    padding: var(--sp-4);
+  }
+
+  .el-row.tablet-grid-2 > .el-col {
+    max-width: 50%;
+    flex: 0 0 50%;
+  }
+}
+
+/* ---- 安全区：iPhone 全面屏底部 home indicator ---- */
+@supports (padding-bottom: env(safe-area-inset-bottom)) {
+  body {
+    padding-bottom: 0;
+  }
+}
+
+/* ---- Hide scrollbar for horizontal nav ---- */
+.hide-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.hide-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}

@@ -1,0 +1,150 @@
+吾家 · FamilyHub  SEC-04 CORS 白名单实施与回归结果
+版本：V1.0（2026-11-24 首次实施）
+日期：2026-11-24
+范围：server/src/middleware/cors.js（新增）、server/src/app.js（替换全局 cors）、server/tests/README.md、
+      设计稿 v1.2.1、本证据
+约束：只改 CORS 中间件；不碰 auth / SSE / 业务路由；隔离实例只连生产库只读快照，生产库零写入；
+      不打印 .env 与密钥。
+
+一、执行命令（工作目录 E:\chenl\Documents\项目\vue3\个人博客）
+  cd server
+  npm run test:regression                                  # 默认 FH_CORS_MODE=report
+  npm run test:api > /tmp/fh-api-report.log
+  FH_CORS_MODE=enforce npm run test:api > /tmp/fh-api-enforce.log
+  npm run test:cors                                        # SEC-04b header 强化门禁（P1），report/enforce 各 5 条
+  node <temp>/fh-cors-verify.mjs                           # header 级验证，report/enforce 各起一个隔离实例
+  node <temp>/fh-cors-log-verify.mjs                       # 日志字段与 token 泄漏验证
+  npm run test:clean
+
+二、环境
+  Node.js v22.22.2 / Windows / 隔离端口 8799（API 套件）、8798/8797（header 验证）、8795（日志验证）
+  隔离实例：与 DEF-21 同一启动器（复制 src / node_modules junction / 只读 backup 快照 / 随机密钥）
+  FH_CORS_MODE 通过进程环境变量继承到隔离实例；隔离 .env 只含随机 JWT_SECRET
+  套件验证全部在隔离实例完成；代码提交后进程守护自动重启了生产 8766（见第九节只读核验）
+
+三、结果（实测输出，非预期值）
+  1) npm run test:regression（report）
+     === TOTAL 27 | PASS 27 | FAIL 0 ===，REGRESSION: PASS，退出码 0
+  2) npm run test:api（report，默认模式）
+     用例 204 个，通过 187，失败 17，通过率 91.7%，退出码 1
+     SEC-04：PASS（原基线 FAIL，ACAO=*）
+  3) FH_CORS_MODE=enforce npm run test:api
+     用例 204 个，通过 187，失败 17，通过率 91.7%，退出码 1
+     SEC-04：PASS
+  4) npm run test:cors（SEC-04b 强化门禁，P1 第一项）
+     === TOTAL 10 | PASS 10 | FAIL 0 ===，CORS-HEADER: PASS，退出码 0
+     report / enforce 各 5 条：未命中回显 vs 无 ACAO、null 拒、命中回显+Vary、预检头齐全、无 Origin 无 ACAO。
+     test:clean 后 8799 / 8798 均释放。
+  5) 结论：目标基线 204/187/17 已达成；但它在 report 阶段即已达成，
+     与测试组「report 阶段 SEC-04 仍失败、只认 enforce 后 204/187/17」的预期不同（见第六节）。
+
+  剩余失败 17 条（与 CORS 无关，沿用 DEF-21 口径）：
+    AUTH-03 / AUTH-13 / AUTH-14 / AUTH-21、POL-07、PUR-04 / PUR-05、VOT-07 / VOT-11、
+    SCH-07、ACC-05 / ACC-06 / ACC-07 / ACC-08 / ACC-11、SEC-06 / SEC-07
+    = 16 条功能失败 + ACC-08（数据依赖差异：断言写死收入合计 5000，生产快照实际 6604.9，
+    非功能回归）= 17；原 18 条中的 SEC-04 已转通过。
+
+四、Header 级验证（隔离实例真实响应，同一 URL 不同模式）
+  场景                                  report                          enforce
+  ------------------------------------  ------------------------------  ------------------------------
+  命中 http://192.168.10.3:8767         ACAO=该 Origin，Vary=Origin     同左
+  未命中 http://evil.com                ACAO=http://evil.com           无 ACAO，无 Vary
+                                        Vary=Origin
+  Origin: null                          无 ACAO                         无 ACAO
+  无 Origin（curl/原生）                无 ACAO                         无 ACAO
+  预检 OPTIONS（8765，带 Authorization / ACAO 回显 8765，204          同左
+  Content-Type / x-privacy-token）      Allow-Methods=GET,POST,PUT,
+                                        DELETE,PATCH,OPTIONS
+                                        Allow-Headers=Authorization,
+                                        Content-Type,x-privacy-token
+  → report 与 enforce 的代码行为确有差异，不是测试断言巧合。
+
+五、日志验证（只记未命中，不泄漏 token）
+  请求两次未命中：/api/health 与 /api/realtime/events?token=SECRET_SHOULD_NOT_APPEAR
+  实测输出：
+    [CORS][report] 未命中 origin=http://evil.com method=GET path=/api/health
+    [CORS][report] 未命中 origin=http://evil.com method=GET path=/api/realtime/events
+    是否泄漏 token: NO
+  → 日志中间件紧跟 cors() 且在所有路由之前；只记 req.path，SSE 的 ?token= 不进日志。
+
+六、关键口径差异（需测试组确认）
+  SEC-04 用例断言（server/tests/api-suite.mjs:1547）：
+    const acao = r.headers.get('access-control-allow-origin');
+    must(!acao || acao !== '*', '未返回 ACAO:*', 'ACAO=' + acao);
+  它只排除通配符 `*`，不校验 ACAO 是否属于 allowlist：
+    - 改造前 cors()：ACAO=*            → FAIL
+    - report：回显 http://evil.com      → PASS（非 *）
+    - enforce：无 ACAO                  → PASS
+  因此 SEC-04 在 report 阶段已转绿，测试组此前「report 阶段仍应失败、不当回归」的观察口径不再成立；
+  该用例无法区分「回显任意 Origin」与「严格白名单」。
+  P1 加强断言已落地为 SEC-04b（见本节末）；本轮未改 SEC-04 原用例、未改业务代码，按实测记录。
+  SEC-04 状态口径：**实现完成、强化用例与 header 证据已就绪（10/10 PASS），测试组已复核；生产 enforce 未切，不写「已关闭」**。
+  测试组 2026-11-24 合并复核确认：该断言不能区分「回显任意来源」与「严格白名单」，
+  实现在 enforce 下正确、header 证据成立，但测试门禁太弱，不能据此关闭缺陷。
+  强化用例 SEC-04b 由开发组实现（`server/tests/cors-header.mjs`，P1 第一项），直接断言 header 值：
+  若回退全局 `cors()`，CORS-H06 会因 `ACAO=*` FAIL；若 report 被误当 enforce，CORS-H01 会因无 ACAO FAIL —— 断言具备区分力。
+
+七、改动文件
+  server/src/middleware/cors.js   新增 78 行：12 个默认 origin、report/enforce、null 显式拒、
+                                  无 Origin 放行、允许头/暴露头/预检缓存、未命中日志中间件
+  server/src/app.js                +4/-2：移除全局 import cors，改用 corsMiddleware() +
+                                  corsLoggingMiddleware()（紧跟 cors，位于所有路由之前）
+  server/tests/cors-header.mjs    新增：SEC-04b header 强化门禁（P1），report/enforce 各 5 条，10/10 PASS
+  server/package.json              test:cors 脚本
+  server/tests/README.md           基线 204/186/18 → 204/187/17；补 CORS 环境变量、验证节与 test:cors；
+                                  SEC-04 口径更正
+  软件测试报告/CORS白名单_调用方清单与allowlist设计_v1_20261123.md
+                                   v1.2.1：收紧全同源措辞；按合并复核改 4 处（改造前 cors()、
+                                   预检日志分模式、第六节第 5 条状态、SEC-04 状态口径）
+  本证据文件                        新增；按合并复核补 ACC-08、SEC-04b 与状态口径
+
+八、提交信息
+  代码提交：5efc93e04cf62538cb59a9c1a2b682030687f090
+  feat(SEC-04): CORS 白名单中间件落地（report/enforce 双模式）
+
+  git show --stat 5efc93e：
+    server/src/app.js             |  6 ++--
+    server/src/middleware/cors.js | 78 +++++++++++++++++++++++++++++++++++++++++++
+    2 files changed, 82 insertions(+), 2 deletions(-)
+
+  文档提交：a91ade8a884bc14962aa4dfe4d794793ff40f722
+  docs(SEC-04): 同步实测基线 204/187/17 与 SEC-04 口径更正
+
+  git show --stat a91ade8：
+  commit a91ade8a884bc14962aa4dfe4d794793ff40f722
+      docs(SEC-04): 同步实测基线 204/187/17 与 SEC-04 口径更正
+   server/tests/README.md                             |  22 +++--
+   软件测试报告/CORS白名单_调用方清单与allowlist设计_v1_20261123.md |  30 +++---
+   软件测试报告/回归证据/回归结果_CORS_20261124.txt | 103 +++++++++++++++++++++
+   3 files changed, 137 insertions(+), 18 deletions(-)
+
+  首轮补录：c9f5ec0（docs(SEC-04): 补录文档提交哈希与 git show --stat）
+  eb7c88c（docs(SEC-04): 补录生产 8766 自动重启后的只读核验结果）
+
+  【2026-11-24 01:17 合并复核后追加】
+  SEC-04b 代码提交：dd2000905dd41b29c9ce6ff0d7c5a1840c82aa44
+  test(SEC-04b): CORS header 强化门禁（report/enforce 各 5 条，10/10 PASS）
+  git show --stat dd20009：
+   server/package.json          |   1 +
+   server/tests/cors-header.mjs | 113 +++++++++++++++++++++++++++++++++++++++++++
+   2 files changed, 114 insertions(+)
+
+  文档提交：cf38054cf0123659883d3abbd5099a87c6ef0e58
+  docs(SEC-04b): 合并复核口径修正与强化门禁结果同步（3 files changed, 33 insertions(+), 10 deletions(-)）
+  （本文件由后续 docs 补录提交入库；补录后 git status 为空）
+
+九、生产端只读核验与待确认
+  - 代码提交后进程守护自动重启后端，生产 8766 已加载新中间件；当前未设置 FH_CORS_MODE，
+    运行在默认 report 模式。2026-11-24 只读核验（未执行任何写操作）：
+      Origin: http://evil.com             → ACAO: http://evil.com（回显，report 放行）
+      Origin: null                        → 无 ACAO（显式拒）
+      Origin: http://192.168.10.3:8767    → ACAO 回显 + Vary: Origin
+      无 Origin                           → 无 ACAO
+      GET /api/health                     → 200 {"status":"ok",...}
+  - report 观察期按覆盖执行（web/cinema dev+prod、影院 APK、WV App、电脑壳、SSE、导出、隐私盘），
+    由使用者侧完成；确认覆盖与日志无异常后，再在后端环境设置 FH_CORS_MODE=enforce 并重启切阶段 2
+  - 家庭各端重新登录与隐私空间解锁仍由使用者确认（DEF-02 遗留项）
+  - cloud_file id=241 / family_policy ID13 / ID14 数据工单只登记不删除，删不删由使用者确认
+  - 发布判断（测试组口径）：内网试用可（保持 report、不对外、先备份、17 条列已知清单、观察日志）；
+    正式上架 / 公网 / 应用商店不建议现在签，需先完成 17 条逐条定性、SEC-04b、生产 enforce 验证、
+    文档勘误与备份回滚；公网 / 商店另需域名 / HTTPS / 隐私合规 / 签名包，当前 allowlist 仅 localhost 与 192.168.10.3

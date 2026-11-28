@@ -1,0 +1,103 @@
+吾家 · FamilyHub  P0-B / DEF-02 回归结果（SEC-09 验收口径）
+日期：2026-11-23
+范围：JWT 默认密钥下线、强密钥轮换、签发与校验强校验
+约束：单独一个提交；不动 CORS 白名单、不改 SSE token 传输方式、不碰 DEF-21、
+      不改生产库、不修改任何历史数据
+
+一、改动文件
+- 新增  server/src/utils/env.js
+        运行时密钥与 JWT 声明的统一加载入口；加载 .env、强校验密钥、
+        导出 JWT_SECRET / JWT_ISSUER / JWT_AUDIENCE / 签发与校验选项。
+- 修改  server/src/middleware/auth.js
+        删除 process.env.JWT_SECRET || 'familyhub-secret-key-2026' 硬编码默认值；
+        generateToken 固定 HS256 + issuer/audience；新增 verifyToken() 统一校验入口；
+        auth() 改走 verifyToken；再导出 env.js 的常量供下游使用。
+- 修改  server/src/realtime.js      SSE 校验改走 verifyToken（删除本地 jwt.verify）
+- 修改  server/src/routes/audit.js 埋点 trackAuth 校验改走 verifyToken
+- 修改  server/src/routes/privacy.js
+        隐私 ptoken 的签发与校验同样固定 HS256 + issuer/audience，
+        密钥仍为 JWT_SECRET + ':privacy' 派生。
+- 新增  server/.env（部署密钥，不入库、不打印、不进日志）
+        命中 .gitignore:48 的 ".env" 规则；git ls-files 计数为 0。
+- 未改  app.js：保留原有 dotenv.config()，但不再作为密钥加载的依靠（见设计 1）。
+- 未改  前端源码与 web/dist：本次为纯后端改动，前端静态资源无需重新构建。
+
+二、关键设计决策
+1) ESM 静态导入顺序：app.js 的 dotenv.config() 属于模块体语句，而
+   auth.js / realtime.js / 各 routes 都通过静态 import 先于模块体执行。
+   若只在 app.js 里加载 .env，鉴权模块读取 JWT_SECRET 时必然拿到 undefined。
+   因此把加载放到鉴权依赖链最上游的 utils/env.js，由 auth.js 静态导入。
+2) .env 路径按 import.meta.url 推算为 <server>/.env，与进程 cwd 无关：
+   SYSTEM 账户自启动、手动启动、隔离实例（<iso>/.env）都能命中同一份配置。
+   dotenv 不覆盖外部已注入的环境变量，便于多实例统一注入同一密钥。
+3) 强校验：JWT_SECRET 缺失或 Buffer.byteLength < 32 直接抛错退出；
+   顶层抛错使 app.listen() 永远不会执行。额外拒绝把 .env 误写回旧硬编码值。
+   错误信息只说明缺失/过短，不打印密钥内容。
+4) 密钥：Python secrets.token_hex(32) 生成 64 位十六进制（64 字节）随机串，
+   生产与隔离实例各用一把不同的密钥；全程仅在生成时输出长度（64），不输出值。
+5) 口径统一：签发 algorithm:'HS256' + issuer='familyhub' +
+   audience='familyhub-client'；校验 algorithms:['HS256'] + 同名 issuer/audience。
+   普通接口、SSE、埋点、隐私 ptoken 四处不再各自裸调 jwt.verify，参数不会漂移。
+6) 隐私 ptoken 由主密钥派生，主密钥轮换后旧的隐私解锁凭据一并失效，
+   需重新输入 6 位密码解锁（符合预期）。
+
+三、环境
+- 隔离实例：127.0.0.1:8799，代码复制自 server/src，数据库为生产库只读备份快照，
+  cloud-storage / uploads / logs 均落在隔离目录内；全程未写生产库、未写生产云盘。
+- 隔离 .env 是与生产不同的独立测试密钥；测试账号 P0B_SEC09 与 privacy_vault
+  记录在隔离库内临时创建，测完清理。
+- 正式服务：process-manager 监听 server/src 变更自动热重启，
+  03:24:16 触发、03:24:19 启动、03:24:23 进入监听；未手动干预进程。
+- 脚本：C:\Temp\fh\verify\sec09.mjs（隔离）
+        C:\Temp\fh\verify\prod-sec09.mjs（正式冒烟）
+        均为临时目录文件，未落入仓库。
+
+四、结果：隔离 23/23 PASS、0 FAIL；正式服务 8/8 PASS
+隔离实例（SEC-09）
+SEC-09-01  未配置 JWT_SECRET 时启动失败                        exit=1
+SEC-09-02  失败发生在进入监听之前                              PASS
+SEC-09-03  错误信息可定位且不泄露密钥                          PASS
+SEC-09-04  仅凭 server/.env 即可正常启动（模拟 SYSTEM 自启动）  PASS
+SEC-09-05  旧密钥 role=4 令牌访问 /api/auth/me                  401
+SEC-09-06  旧密钥即便带正确 iss/aud                            401
+SEC-09-07  新密钥 + HS256 + iss/aud 访问 /me                   200
+SEC-09-08  错误 audience                                       401
+SEC-09-09  错误 issuer                                         401
+SEC-09-10  新密钥但缺 iss/aud（旧格式会话）                    401
+SEC-09-11  HS384 算法混淆                                      401
+SEC-09-12  alg=none                                            401
+SEC-09-13  正常账号登录返回 200 且下发 token                   PASS
+SEC-09-14  登录返回的 token 可访问 /me                         200
+SEC-09-15  登录 token 为 HS256 且带 iss/aud                    PASS
+SEC-09-16  SSE 用新 token                                      200
+SEC-09-17  SSE 用旧 token                                      401
+SEC-09-18  埋点用新 token                                      200
+SEC-09-19  埋点用旧 token                                      401
+SEC-09-20  隐私空间解锁下发 ptoken                             200
+SEC-09-21  新 ptoken 可访问隐私库                              200
+SEC-09-22  旧密钥派生的 ptoken                                 401
+SEC-09-23  启动日志未打印密钥值                                PASS
+正式服务（8766）
+PROD-01  8766 /api/health 正常                                200
+PROD-02  旧密钥令牌访问 /api/auth/me                          401
+PROD-03  新密钥令牌访问 /api/auth/me                          200 (admin)
+PROD-04  新密钥但旧格式（无 iss/aud）                         401
+PROD-05  错误 audience                                        401
+PROD-06  SSE 旧令牌                                           401
+PROD-07  前端 8765 / 影院 8767                                200 / 200
+
+五、影响面与必须动作（重要）
+- 密钥轮换后，所有已签发的旧令牌立即失效：吾家 Web、影院站 8767、
+  安卓「WV吾家」与影院 APK、电脑端 WV 壳、所有 SSE 长连接都会断开，
+  全家需重新登录；隐私空间需重新输入 6 位密码解锁。
+- 若某个客户端没有自动跳转登录页，手动刷新页面 / 清除站点数据后重新登录即可。
+- server/.env 必须保留在服务器本地，不得提交仓库、不得写进聊天或日志。
+- 未来若多实例部署，所有实例必须使用同一把 JWT_SECRET，否则会话会互相失效。
+- 本次未改动 CORS、SSE token 传输方式、DEF-21 测试套件入库等 P0-A 约束项，
+  仍未排期；P1/P2 缺陷同样未开工。
+
+六、声明
+- 全程未对生产库执行 UPDATE / DELETE；正式冒烟仅以只读方式打开生产库取一个
+  启用账号 id 用于签发测试令牌，未写回任何数据。
+- 未修改任何历史数据、未回写公告、未删除孤儿文件。
+- 本变更集为单独提交 DEF-02，提交号在交付回报中给出。

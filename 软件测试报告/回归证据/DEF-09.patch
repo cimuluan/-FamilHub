@@ -1,0 +1,198 @@
+# DEF-09  (P0-A, 2026-11-23)
+# project has no .git; this patch is the change-set of record
+diff --git a/server/src/routes/cloud.js b/server/src/routes/cloud.js
+--- a/server/src/routes/cloud.js
++++ b/server/src/routes/cloud.js
+@@ -81,6 +81,54 @@
+ /** 隐私文件的写操作（删除/移动/改名）仅属主可做，家长管理员也不例外 */
+ function privacyOwnerOnly(req, file) {
+   return file.is_privacy && Number(file.drive_user_id) !== Number(req.user.id);
++}
++
++/**
++ * DEF-09：所有写 folder_id 的入口（上传 / 移动·归档 / 建子目录）统一先过这里。
++ * 目录不存在、drive_type 不匹配 -> 400；私有目录属主必须等于当前用户；
++ * 家庭目录沿用现有角色约束（调用路由已 auth(2)，此处只校验存在性与类型）。
++ * 根目录（null / 空 / 0 / 'null'）直接放行。
++ */
++function resolveFolder(folderId, driveType, userId) {
++  const raw = folderId === null || folderId === undefined ? '' : String(folderId).trim();
++  if (raw === '' || raw === '0' || raw === 'null' || raw === 'undefined') {
++    return { ok: true, id: null };
++  }
++  const id = Number(raw);
++  if (!Number.isInteger(id) || id <= 0) {
++    return { ok: false, status: 400, message: '无效的目录' };
++  }
++  const folder = db.prepare('SELECT * FROM cloud_folder WHERE id = ?').get(id);
++  if (!folder) {
++    return { ok: false, status: 400, message: '目标目录不存在' };
++  }
++  if (folder.drive_type !== driveType) {
++    return { ok: false, status: 400, message: '目录与云盘类型不匹配' };
++  }
++  if (driveType === 'private' && Number(folder.drive_user_id) !== Number(userId)) {
++    return { ok: false, status: 400, message: '目标目录不属于当前云盘' };
++  }
++  return { ok: true, id };
++}
++
++/**
++ * multer 在 handler 之前已把文件落盘（folder_id 是 multipart 字段，无法更早读取）。
++ * 目录校验失败或入库失败时必须删除这些临时文件，避免留下不可见孤儿。
++ */
++function cleanupUploadedFiles(files) {
++  let removed = 0;
++  for (const f of files || []) {
++    if (!f || !f.path) continue;
++    try {
++      if (fs.existsSync(f.path)) {
++        fs.unlinkSync(f.path);
++        removed++;
++      }
++    } catch (e) {
++      console.error('[Cloud] cleanup uploaded temp file failed:', e.message);
++    }
++  }
++  return removed;
+ }
+ 
+ const GB = 1024 * 1024 * 1024;
+@@ -384,19 +432,34 @@
+   if (!req.files || req.files.length === 0) {
+     return res.status(400).json({ code: 400, message: '请选择要上传的文件' });
+   }
+-  const folderId = req.body.folder_id ? Number(req.body.folder_id) : null;
++  // DEF-09：先校验目录再写记录；此时 multer 已落盘，失败必须清理临时文件
++  const resolved = resolveFolder(req.body.folder_id, 'private', req.user.id);
++  if (!resolved.ok) {
++    cleanupUploadedFiles(req.files);
++    return res.status(resolved.status).json({ code: resolved.status, message: resolved.message });
++  }
++  const folderId = resolved.id;
+   // privacy=1：直接传进隐私空间（外部导入），不落普通云盘
+   const isPrivacy = ['1', 'true', 'yes'].includes(String(req.body.privacy || '').toLowerCase()) ? 1 : 0;
+   const insert = db.prepare(
+     `INSERT INTO cloud_file (drive_type, drive_user_id, uploader_id, file_name, stored_name, rel_path, file_size, mime_type, folder_id, is_privacy)
+      VALUES ('private', ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+   );
+-  const files = req.files.map((f) => {
+-    const name = decodeName(f.originalname);
+-    const rel = `private/${req.user.id}/${f.filename}`;
+-    const r = insert.run(req.user.id, req.user.id, name, f.filename, rel, f.size, f.mimetype, folderId, isPrivacy);
+-    return { id: r.lastInsertRowid, file_name: name, file_size: f.size };
+-  });
++  const files = [];
++  try {
++    db.transaction(() => {
++      for (const f of req.files) {
++        const name = decodeName(f.originalname);
++        const rel = `private/${req.user.id}/${f.filename}`;
++        const r = insert.run(req.user.id, req.user.id, name, f.filename, rel, f.size, f.mimetype, folderId, isPrivacy);
++        files.push({ id: r.lastInsertRowid, file_name: name, file_size: f.size });
++      }
++    })();
++  } catch (e) {
++    cleanupUploadedFiles(req.files);
++    console.error('[Cloud] private upload insert failed:', e.message);
++    return res.status(500).json({ code: 500, message: '文件入库失败，请重试' });
++  }
+ 
+   broadcast('cloud', { action: 'upload_private' });
+   res.json({ code: 0, message: `成功上传 ${files.length} 个文件`, data: files });
+@@ -432,17 +495,32 @@
+   if (!req.files || req.files.length === 0) {
+     return res.status(400).json({ code: 400, message: '请选择要上传的文件' });
+   }
+-  const folderId = req.body.folder_id ? Number(req.body.folder_id) : null;
++  // DEF-09：先校验目录再写记录；家庭目录按现有角色约束（auth(2) 已保证）
++  const resolved = resolveFolder(req.body.folder_id, 'family', req.user.id);
++  if (!resolved.ok) {
++    cleanupUploadedFiles(req.files);
++    return res.status(resolved.status).json({ code: resolved.status, message: resolved.message });
++  }
++  const folderId = resolved.id;
+   const insert = db.prepare(
+     `INSERT INTO cloud_file (drive_type, drive_user_id, uploader_id, file_name, stored_name, rel_path, file_size, mime_type, folder_id)
+      VALUES ('family', NULL, ?, ?, ?, ?, ?, ?, ?)`
+   );
+-  const files = req.files.map((f) => {
+-    const name = decodeName(f.originalname);
+-    const rel = `family/${f.filename}`;
+-    const r = insert.run(req.user.id, name, f.filename, rel, f.size, f.mimetype, folderId);
+-    return { id: r.lastInsertRowid, file_name: name, file_size: f.size };
+-  });
++  const files = [];
++  try {
++    db.transaction(() => {
++      for (const f of req.files) {
++        const name = decodeName(f.originalname);
++        const rel = `family/${f.filename}`;
++        const r = insert.run(req.user.id, name, f.filename, rel, f.size, f.mimetype, folderId);
++        files.push({ id: r.lastInsertRowid, file_name: name, file_size: f.size });
++      }
++    })();
++  } catch (e) {
++    cleanupUploadedFiles(req.files);
++    console.error('[Cloud] family upload insert failed:', e.message);
++    return res.status(500).json({ code: 500, message: '文件入库失败，请重试' });
++  }
+ 
+   broadcast('cloud', { action: 'upload_family' });
+   res.json({ code: 0, message: `成功上传 ${files.length} 个文件到家庭云盘`, data: files });
+@@ -659,20 +737,15 @@
+     driveUserId = req.user.id;
+   }
+ 
+-  // Verify parent exists and belongs to this drive
+-  if (parent_id) {
+-    const parent = db.prepare('SELECT * FROM cloud_folder WHERE id = ?').get(parent_id);
+-    if (!parent || parent.drive_type !== drive_type) {
+-      return res.status(400).json({ code: 400, message: '父文件夹不存在' });
+-    }
+-    if (drive_type === 'private' && parent.drive_user_id !== req.user.id && req.user.role < 3) {
+-      return res.status(403).json({ code: 403, message: '无权限' });
+-    }
++  // DEF-09：父目录同样走统一归属校验（建子目录也是「归档」入口之一）
++  const parent = resolveFolder(parent_id, drive_type, req.user.id);
++  if (!parent.ok) {
++    return res.status(parent.status).json({ code: parent.status, message: parent.message });
+   }
+ 
+   const result = db.prepare(
+     `INSERT INTO cloud_folder (drive_type, drive_user_id, name, parent_id) VALUES (?, ?, ?, ?)`
+-  ).run(drive_type, driveUserId, name.trim(), parent_id || null);
++  ).run(drive_type, driveUserId, name.trim(), parent.id);
+ 
+   broadcast('cloud', { action: 'folder_create' });
+   res.json({ code: 0, message: '文件夹创建成功', data: { id: result.lastInsertRowid } });
+@@ -730,21 +803,13 @@
+     }
+   }
+ 
+-  const { folder_id } = req.body;
+-  let targetFolderId = null;
+-  if (folder_id) {
+-    targetFolderId = Number(folder_id);
+-    // Verify target folder exists and matches drive
+-    const target = db.prepare('SELECT * FROM cloud_folder WHERE id = ?').get(targetFolderId);
+-    if (!target || target.drive_type !== file.drive_type) {
+-      return res.status(400).json({ code: 400, message: '目标文件夹不存在' });
+-    }
+-    if (file.drive_type === 'private' && target.drive_user_id !== file.drive_user_id) {
+-      return res.status(400).json({ code: 400, message: '目标文件夹不属于该云盘' });
+-    }
+-  }
+-
+-  db.prepare("UPDATE cloud_file SET folder_id = ? WHERE id = ?").run(targetFolderId, req.params.id);
++  // DEF-09：移动 / 归档统一走 resolveFolder（含 drive_type 与私有属主校验）
++  const target = resolveFolder(req.body.folder_id, file.drive_type, req.user.id);
++  if (!target.ok) {
++    return res.status(target.status).json({ code: target.status, message: target.message });
++  }
++
++  db.prepare("UPDATE cloud_file SET folder_id = ? WHERE id = ?").run(target.id, req.params.id);
+   broadcast('cloud', { action: 'file_move' });
+   res.json({ code: 0, message: '已移动' });
+ });
+

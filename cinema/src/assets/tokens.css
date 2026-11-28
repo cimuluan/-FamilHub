@@ -1,0 +1,100 @@
+/* 吾家影院 · 影院浅色主题（照豆包 demo 配色：B 站粉 + 蓝，变量名保持原有 Token 结构） */
+:root {
+  /* 表面（demo：浅灰底 + 白卡片） */
+  --bg-page: #f4f4f5;
+  --bg-elevated: #ffffff;
+  --bg-subtle: #f1f2f3;
+  --border: #e3e5e7;
+  --border-strong: #c9ccd1;
+
+  /* 文字 */
+  --text-1: #18191c;
+  --text-2: #61666d;
+  --text-3: #9499a0;
+
+  /* 主色 B 站粉：文字/描边与实心填充同色，hover 用深粉 */
+  --primary: #fb7299;
+  --primary-fill: #fb7299;
+  --primary-fill-hover: #f04e7e;
+  --primary-fill-active: #f04e7e;
+  --on-primary: #ffffff;
+  --primary-soft: rgba(251, 114, 153, 0.12);
+
+  /* 点缀与语义（demo --blue/--like/--green 衍生） */
+  --accent-warm: #00a1d6;
+  --accent-soft: rgba(0, 161, 214, 0.12);
+  --success: #02b340;
+  --warning: #ff8c00;
+  --danger: #e4573d;
+  --info: #00aeec;
+  --like: #00aeec;
+
+  /* 形状与阴影（demo：8px 圆角 + 极浅阴影） */
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --shadow-1: 0 1px 4px rgba(0, 0, 0, 0.06);
+  --shadow-2: 0 2px 12px rgba(0, 0, 0, 0.08);
+  --shadow-3: 0 6px 24px rgba(0, 0, 0, 0.12);
+
+  /* 间距（8px 栅格）与动效 */
+  --sp-1: 4px; --sp-2: 8px; --sp-3: 12px; --sp-4: 16px;
+  --sp-5: 24px; --sp-6: 32px; --sp-7: 48px; --sp-8: 64px;
+  --dur-fast: 150ms; --dur-base: 220ms; --dur-slow: 320ms;
+
+  /* 字体 */
+  --font-stack: 'PingFang SC', 'HarmonyOS Sans SC', 'MiSans', 'Microsoft YaHei',
+    'Noto Sans SC', system-ui, -apple-system, sans-serif;
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  padding: 0;
+  background: var(--bg-page);
+  color: var(--text-1);
+  font-family: var(--font-stack);
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+  font-variant-numeric: tabular-nums;
+}
+
+#app { min-height: 100vh; }
+
+/* 电视/遥控器：焦点必须清晰可见 */
+:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+  border-radius: var(--radius-sm);
+}
+
+/* 遥控器模式（按过方向键后启用）：所有获得焦点的元素画焦点环 */
+.remote-mode :focus {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+  border-radius: var(--radius-sm);
+}
+
+button, input, select, textarea { font-family: inherit; }
+button { cursor: pointer; }
+
+a { color: var(--primary); text-decoration: none; }
+
+::selection { background: var(--primary-soft); }
+
+/* 滚动条（浅色细描风格） */
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb {
+  background: var(--border-strong);
+  border-radius: 4px;
+}
+::-webkit-scrollbar-thumb:hover { background: var(--text-3); }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

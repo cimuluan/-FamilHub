@@ -1,0 +1,64 @@
+# ===== 依赖与构建产物 =====
+node_modules/
+**/node_modules/
+dist/
+**/dist/
+.buildtmp*/
+*.tsbuildinfo
+
+# ===== 运行时数据（绝对不入库） =====
+# 生产数据库与 WAL
+*.db
+*.db-wal
+*.db-shm
+server/data/
+# 云盘实体文件、缩略图、上传与更新包
+server/cloud-storage/
+cloud-storage/
+server/uploads/
+.uploads/
+uploads/
+server/app-updates/
+server/software-downloads/
+tmp-zip/
+thumbs/
+
+# ===== 日志 =====
+logs/
+*.log
+
+# ===== 发布包 / 编译产物 / 二进制 =====
+*.apk
+*.zip
+*.exe
+*.dll
+*.pdb
+*.jks
+desktop-app/bin/
+desktop-app/obj/
+desktop-app/out/
+**/bin/
+**/obj/
+
+# ===== 本地工具、缓存与密钥 =====
+.cdp-profile/
+.workbuddy/
+.DS_Store
+Thumbs.db
+.env
+.env.*
+
+# ===== 本地 SDK、测试截图与临时测试凭据（含令牌，绝不入库） =====
+desktop-app/deps/
+cinema/shots/
+cinema/ui-shots/
+**/.fstest*
+**/*_token.txt
+**/vite.config.js.timestamp-*
+
+# ===== DEF-21 隔离测试运行目录（含快照库与随机密钥，绝不入库） =====
+server/tests/.runtime/
+
+# ===== 启动脚本运行时产物与交付包 =====
+run/
+FamilyHub-Ubuntu.tar.gz

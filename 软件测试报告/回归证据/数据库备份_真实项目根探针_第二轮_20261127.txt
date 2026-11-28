@@ -1,0 +1,12 @@
+数据库备份模块 - 真实项目根项目备份探针（第二轮，测试组 2026-11-27）
+zip=C:\Users\chenl\AppData\Local\Temp\fh-verify-root\data\project-backups\proj_20261127_140208_cf4f.zip
+zip_bytes=30235133
+entry_count=562
+credential_entries=
+cinema_shots_count=0
+dist_variant_entries=
+dot_uploads_entries=
+node_modules_entries=
+env_entries=
+key_entries=
+result=PASS 无泄漏条目

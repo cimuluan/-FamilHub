@@ -1,0 +1,78 @@
+{
+  "passed": 12,
+  "failed": 0,
+  "results": [
+    {
+      "id": "ACC-MAIL-01",
+      "title": "F1 权限：管理员写接口也必须是 auth(4)，服务器管理员/家长 403",
+      "status": "PASS",
+      "detail": "超管 200；家长/服务器管理员所有邮箱管理接口 403"
+    },
+    {
+      "id": "ACC-MAIL-02",
+      "title": "F2 服务端校验：端口/发信邮箱/空授权码全部 400，不产生 500",
+      "status": "PASS",
+      "detail": "端口 0/70000、非法发信邮箱、启用但无授权码均 400"
+    },
+    {
+      "id": "ACC-MAIL-03",
+      "title": "F2 授权码留空保留旧值，测试邮件可继续发送",
+      "status": "PASS",
+      "detail": "留空保留旧密文；测试邮件发送成功"
+    },
+    {
+      "id": "ACC-MAIL-04",
+      "title": "F3 绑定列表只列启用成员（停用成员不应出现在可绑定列表）",
+      "status": "PASS",
+      "detail": "返回 8 个启用成员"
+    },
+    {
+      "id": "ACC-MAIL-05",
+      "title": "F3 留空解绑：成员邮箱写回 NULL",
+      "status": "PASS",
+      "detail": "留空后数据库为 NULL"
+    },
+    {
+      "id": "ACC-MAIL-06",
+      "title": "F4 个人自助绑定：管理端能看到同一份数据，/auth/me 也回显",
+      "status": "PASS",
+      "detail": "自助绑定只改本人；管理端与 /me 同步"
+    },
+    {
+      "id": "ACC-MAIL-07",
+      "title": "F5 用户管理邮箱列仅超管可见：家长 role=3 不应拿到 email 字段",
+      "status": "PASS",
+      "detail": "家长列表无 email 字段"
+    },
+    {
+      "id": "ACC-MAIL-08",
+      "title": "F2 测试邮件收件人留空时回退到当前管理员已绑定邮箱",
+      "status": "PASS",
+      "detail": "空 to 回退到管理员邮箱"
+    },
+    {
+      "id": "ACC-MAIL-09",
+      "title": "F6 全局开关关闭：单条公告勾选发邮件也不入队",
+      "status": "PASS",
+      "detail": "全局关闭时未入队"
+    },
+    {
+      "id": "ACC-MAIL-10",
+      "title": "F6 失败隔离与脱敏：SMTP 失败只写队列，公告仍成功，错误不含授权码",
+      "status": "PASS",
+      "detail": "公告 200，队列 failed，错误与审计均无授权码"
+    },
+    {
+      "id": "ACC-MAIL-11",
+      "title": "F6 request_id 幂等：同一请求重复提交不新增公告/不重复入队",
+      "status": "PASS",
+      "detail": "重复请求返回同一公告，队列保持 2 条"
+    },
+    {
+      "id": "ACC-MAIL-12",
+      "title": "前端落地静态检查：路由 minRole=4 无 sysMenu，四个入口页存在",
+      "status": "PASS",
+      "detail": "路由权限与页面文件检查通过"
+    }
+  ]
+}

@@ -1,0 +1,729 @@
+# DEF-01  (P0-A, 2026-11-23)
+# project has no .git; this patch is the change-set of record
+diff --git a/server/package.json b/server/package.json
+--- a/server/package.json
++++ b/server/package.json
+@@ -18,6 +18,7 @@
+     "exceljs": "^4.4.0",
+     "express": "^4.21.0",
+     "jsonwebtoken": "^9.0.2",
+-    "multer": "^1.4.5-lts.1"
++    "multer": "^1.4.5-lts.1",
++    "sanitize-html": "^2.18.2"
+   }
+ }
+
+diff --git a/server/package-lock.json b/server/package-lock.json
+--- a/server/package-lock.json
++++ b/server/package-lock.json
+@@ -16,7 +16,8 @@
+         "exceljs": "^4.4.0",
+         "express": "^4.21.0",
+         "jsonwebtoken": "^9.0.2",
+-        "multer": "^1.4.5-lts.1"
++        "multer": "^1.4.5-lts.1",
++        "sanitize-html": "^2.18.2"
+       }
+     },
+     "node_modules/@fast-csv/format": {
+@@ -1016,6 +1017,73 @@
+         "node": ">=8"
+       }
+     },
++    "node_modules/dom-serializer": {
++      "version": "3.1.1",
++      "resolved": "https://registry.npmmirror.com/dom-serializer/-/dom-serializer-3.1.1.tgz",
++      "integrity": "sha512-4MEa38/QexBob6gFNwu+EGdWvhJ1OKuNwdYY3Y3NyeWDQfnGeDYQUDfIRzWu5B5gsv03so2Uxd28YC6zrsx3Lw==",
++      "license": "MIT",
++      "dependencies": {
++        "domelementtype": "^3.0.0",
++        "domhandler": "^6.0.0",
++        "entities": "^8.0.0"
++      },
++      "engines": {
++        "node": ">=20.19.0"
++      },
++      "funding": {
++        "type": "github",
++        "url": "https://github.com/cheeriojs/dom-serializer?sponsor=1"
++      }
++    },
++    "node_modules/domelementtype": {
++      "version": "3.0.0",
++      "resolved": "https://registry.npmmirror.com/domelementtype/-/domelementtype-3.0.0.tgz",
++      "integrity": "sha512-umCQid3jKbDmVjx8jGaW7uUykm4DEUeyV21hPxNMo2nV955DhUThwqyOIDtreepP31hl84X7G5U9ZfsWvIB3Pg==",
++      "funding": [
++        {
++          "type": "github",
++          "url": "https://github.com/sponsors/fb55"
++        }
++      ],
++      "license": "BSD-2-Clause",
++      "engines": {
++        "node": ">=20.19.0"
++      }
++    },
++    "node_modules/domhandler": {
++      "version": "6.0.1",
++      "resolved": "https://registry.npmmirror.com/domhandler/-/domhandler-6.0.1.tgz",
++      "integrity": "sha512-gYzvtM72ZtxQO0T048kd6HWSbbGCNOUwcnfQ01cqIJ4X2IYKFFHZ5mKvrQETcFXxsRObZulDaKmy//R7TPtsBg==",
++      "license": "BSD-2-Clause",
++      "dependencies": {
++        "domelementtype": "^3.0.0"
++      },
++      "engines": {
++        "node": ">=20.19.0"
++      },
++      "funding": {
++        "type": "github",
++        "url": "https://github.com/fb55/domhandler?sponsor=1"
++      }
++    },
++    "node_modules/domutils": {
++      "version": "4.0.2",
++      "resolved": "https://registry.npmmirror.com/domutils/-/domutils-4.0.2.tgz",
++      "integrity": "sha512-qI4JLRKnSzqFqr7hAlS5xQDusBCjKSEG4t4+7aNrIQMHBcsC2TGEhuyABJdYkgSewL57PNLYEiibY2iPKhKpaA==",
++      "license": "BSD-2-Clause",
++      "dependencies": {
++        "dom-serializer": "^3.0.0",
++        "domelementtype": "^3.0.0",
++        "domhandler": "^6.0.0"
++      },
++      "engines": {
++        "node": ">=20.19.0"
++      },
++      "funding": {
++        "type": "github",
++        "url": "https://github.com/fb55/domutils?sponsor=1"
++      }
++    },
+     "node_modules/dotenv": {
+       "version": "16.6.1",
+       "resolved": "https://registry.npmmirror.com/dotenv/-/dotenv-16.6.1.tgz",
+@@ -1082,6 +1150,18 @@
+       "license": "MIT",
+       "dependencies": {
+         "once": "^1.4.0"
++      }
++    },
++    "node_modules/entities": {
++      "version": "8.1.0",
++      "resolved": "https://registry.npmmirror.com/entities/-/entities-8.1.0.tgz",
++      "integrity": "sha512-kxL7msIffSuh9aaFAMD7rxAIuTRMAHMeBtgHW2yUdWw732ZNh4MehkF2gdjvtdmikkaIP9bFDDJOPlsvm7avrA==",
++      "license": "BSD-2-Clause",
++      "engines": {
++        "node": ">=20.19.0"
++      },
++      "funding": {
++        "url": "https://github.com/fb55/entities?sponsor=1"
+       }
+     },
+     "node_modules/es-abstract": {
+@@ -1241,6 +1321,18 @@
+       "integrity": "sha512-NiSupZ4OeuGwr68lGIeym/ksIZMJodUGOSCZ/FSnTxcrekbvqrgdUxlJOMpijaKZVjAJrWrGs/6Jy8OMuyj9ow==",
+       "license": "MIT"
+     },
++    "node_modules/escape-string-regexp": {
++      "version": "4.0.0",
++      "resolved": "https://registry.npmmirror.com/escape-string-regexp/-/escape-string-regexp-4.0.0.tgz",
++      "integrity": "sha512-TtpcNJ3XAzx3Gq8sWRzJaVajRs0uVxA2YAkdb1jm2YkPz4G6egUFAyA3n5vtEIZefPk5Wa4UXbKuS5fKkJWdgA==",
++      "license": "MIT",
++      "engines": {
++        "node": ">=10"
++      },
++      "funding": {
++        "url": "https://github.com/sponsors/sindresorhus"
++      }
++    },
+     "node_modules/etag": {
+       "version": "1.8.1",
+       "resolved": "https://registry.npmmirror.com/etag/-/etag-1.8.1.tgz",
+@@ -1867,6 +1959,28 @@
+         "node": ">= 0.4"
+       }
+     },
++    "node_modules/htmlparser2": {
++      "version": "12.0.0",
++      "resolved": "https://registry.npmmirror.com/htmlparser2/-/htmlparser2-12.0.0.tgz",
++      "integrity": "sha512-Tz7u1i95/g2x2jz81+x0FBVhBhY5aRTvD3tXXdFaljuNdzDLJ8UGNRrTcj2cgQvAg3iW/h77Fz15nLW0L0CrZw==",
++      "funding": [
++        "https://github.com/fb55/htmlparser2?sponsor=1",
++        {
++          "type": "github",
++          "url": "https://github.com/sponsors/fb55"
++        }
++      ],
++      "license": "MIT",
++      "dependencies": {
++        "domelementtype": "^3.0.0",
++        "domhandler": "^6.0.0",
++        "domutils": "^4.0.2",
++        "entities": "^8.0.0"
++      },
++      "engines": {
++        "node": ">=20.19.0"
++      }
++    },
+     "node_modules/http-errors": {
+       "version": "2.0.1",
+       "resolved": "https://registry.npmmirror.com/http-errors/-/http-errors-2.0.1.tgz",
+@@ -2172,6 +2286,15 @@
+         "url": "https://github.com/sponsors/ljharb"
+       }
+     },
++    "node_modules/is-plain-object": {
++      "version": "5.1.0",
++      "resolved": "https://registry.npmmirror.com/is-plain-object/-/is-plain-object-5.1.0.tgz",
++      "integrity": "sha512-bUi/yjmtKYcRVUtWRGr0UA6xEFh2I6zWUwMrUXB3s7bmYCaZ8a+0ZsTRkrawh/mzlSD1Y0Ph8bp/U+TvBpWDNw==",
++      "license": "MIT",
++      "engines": {
++        "node": ">=0.10.0"
++      }
++    },
+     "node_modules/is-regex": {
+       "version": "1.2.1",
+       "resolved": "https://registry.npmmirror.com/is-regex/-/is-regex-1.2.1.tgz",
+@@ -2387,6 +2510,15 @@
+         "safe-buffer": "^5.0.1"
+       }
+     },
++    "node_modules/launder": {
++      "version": "1.7.2",
++      "resolved": "https://registry.npmmirror.com/launder/-/launder-1.7.2.tgz",
++      "integrity": "sha512-DLg3HPnHUfBi5/MxMLmJD12dmlMpFEC2HgMW6vkZ/9JR0RU00kXoRGvDxAvFmdO0o610OA77i4FgNTLucmhDVg==",
++      "license": "MIT",
++      "dependencies": {
++        "dayjs": "^1.11.23"
++      }
++    },
+     "node_modules/lazystream": {
+       "version": "1.0.1",
+       "resolved": "https://registry.npmmirror.com/lazystream/-/lazystream-1.0.1.tgz",
+@@ -2671,6 +2803,24 @@
+         "node": ">= 6.0.0"
+       }
+     },
++    "node_modules/nanoid": {
++      "version": "3.3.20",
++      "resolved": "https://registry.npmmirror.com/nanoid/-/nanoid-3.3.20.tgz",
++      "integrity": "sha512-uKdg2G3GNCKQn9byYOpxbGqrT2fGO5KRt5J/8b3pok8rT6qxGWF6hxMyJiEYtAf+FVyYuD9hRaDqX5uPFYJ4ZQ==",
++      "funding": [
++        {
++          "type": "github",
++          "url": "https://github.com/sponsors/ai"
++        }
++      ],
++      "license": "MIT",
++      "bin": {
++        "nanoid": "bin/nanoid.cjs"
++      },
++      "engines": {
++        "node": "^10 || ^12 || ^13.7 || ^14 || >=15.0.1"
++      }
++    },
+     "node_modules/napi-build-utils": {
+       "version": "1.0.2",
+       "resolved": "https://registry.npmmirror.com/napi-build-utils/-/napi-build-utils-1.0.2.tgz",
+@@ -2802,6 +2952,12 @@
+       "integrity": "sha512-4hLB8Py4zZce5s4yd9XzopqwVv/yGNhV1Bl8NTmCq1763HeK2+EwVTv+leGeL13Dnh2wfbqowVPXCIO0z4taYw==",
+       "license": "(MIT AND Zlib)"
+     },
++    "node_modules/parse-srcset": {
++      "version": "1.0.2",
++      "resolved": "https://registry.npmmirror.com/parse-srcset/-/parse-srcset-1.0.2.tgz",
++      "integrity": "sha512-/2qh0lav6CmI15FzA3i/2Bzk2zCgQhGMkvhOhKNcBVQ1ldgpbfiNTVslmooUmWJcADi1f1kIeynbDRVzNlfR6Q==",
++      "license": "MIT"
++    },
+     "node_modules/parseurl": {
+       "version": "1.3.3",
+       "resolved": "https://registry.npmmirror.com/parseurl/-/parseurl-1.3.3.tgz",
+@@ -2826,6 +2982,12 @@
+       "integrity": "sha512-A/AGNMFN3c8bOlvV9RreMdrv7jsmF9XIfDeCd87+I8RNg6s78BhJxMu69NEMHBSJFxKidViTEdruRwEk/WIKqA==",
+       "license": "MIT"
+     },
++    "node_modules/picocolors": {
++      "version": "1.1.1",
++      "resolved": "https://registry.npmmirror.com/picocolors/-/picocolors-1.1.1.tgz",
++      "integrity": "sha512-xceH2snhtb5M9liqDsmEw56le376mTZkEX/jEb/RxNFyegNul7eNslCXP9FDj/Lcu0X8KEyMceP2ntpaHrDEVA==",
++      "license": "ISC"
++    },
+     "node_modules/possible-typed-array-names": {
+       "version": "1.1.0",
+       "resolved": "https://registry.npmmirror.com/possible-typed-array-names/-/possible-typed-array-names-1.1.0.tgz",
+@@ -2833,6 +2995,34 @@
+       "license": "MIT",
+       "engines": {
+         "node": ">= 0.4"
++      }
++    },
++    "node_modules/postcss": {
++      "version": "8.5.33",
++      "resolved": "https://registry.npmmirror.com/postcss/-/postcss-8.5.33.tgz",
++      "integrity": "sha512-RVHEU9/Pp1Fnjr/MpAJsZoADukCKhfIi15OunEYiGktIkYLkPVvC1sioWolGDS7XByMTx9m/IGbro0Js13zhnQ==",
++      "funding": [
++        {
++          "type": "opencollective",
++          "url": "https://opencollective.com/postcss/"
++        },
++        {
++          "type": "tidelift",
++          "url": "https://tidelift.com/funding/github/npm/postcss"
++        },
++        {
++          "type": "github",
++          "url": "https://github.com/sponsors/ai"
++        }
++      ],
++      "license": "MIT",
++      "dependencies": {
++        "nanoid": "^3.3.20",
++        "picocolors": "^1.1.1",
++        "source-map-js": "^1.2.2"
++      },
++      "engines": {
++        "node": "^10 || ^12 || >=14"
+       }
+     },
+     "node_modules/prebuild-install": {
+@@ -3135,6 +3325,23 @@
+       "integrity": "sha512-YZo3K82SD7Riyi0E1EQPojLz7kpepnSQI9IyPbHHg1XXXevb5dJI7tpyN2ADxGcQbHG7vcyRHk0cbwqcQriUtg==",
+       "license": "MIT"
+     },
++    "node_modules/sanitize-html": {
++      "version": "2.18.2",
++      "resolved": "https://registry.npmmirror.com/sanitize-html/-/sanitize-html-2.18.2.tgz",
++      "integrity": "sha512-LTQVNHBeKB5qIae9x2J2Fw68ORnES++8vzYaG7DFT8P4GVCJFeHffHnRUzf5Mrxfx+4GweIvMRqkBPHHodaVNg==",
++      "license": "MIT",
++      "dependencies": {
++        "escape-string-regexp": "^4.0.0",
++        "htmlparser2": "^12.0.0",
++        "is-plain-object": "^5.1.0",
++        "launder": "^1.7.2",
++        "parse-srcset": "^1.0.2",
++        "postcss": "^8.5.27"
++      },
++      "engines": {
++        "node": ">=22.12.0"
++      }
++    },
+     "node_modules/saxes": {
+       "version": "5.0.1",
+       "resolved": "https://registry.npmmirror.com/saxes/-/saxes-5.0.1.tgz",
+@@ -3379,6 +3586,15 @@
+         "simple-concat": "^1.0.0"
+       }
+     },
++    "node_modules/source-map-js": {
++      "version": "1.2.4",
++      "resolved": "https://registry.npmmirror.com/source-map-js/-/source-map-js-1.2.4.tgz",
++      "integrity": "sha512-J7ZjMvHd9O1fcT/5V09QWaaSl2BbWx3F6O08spde82Namf9UB0GxRVIPiNbVsdKkoizHiSpTodo3vp2bAy91MA==",
++      "license": "BSD-3-Clause",
++      "engines": {
++        "node": ">=6.0.0"
++      }
++    },
+     "node_modules/statuses": {
+       "version": "2.0.2",
+       "resolved": "https://registry.npmmirror.com/statuses/-/statuses-2.0.2.tgz",
+
+diff --git a/server/src/utils/policySanitize.js b/server/src/utils/policySanitize.js
+--- /dev/null
++++ b/server/src/utils/policySanitize.js
+@@ -0,0 +1,78 @@
++import sanitizeHtml from 'sanitize-html';
++
++// 公告富文本白名单。规格必须与 web/src/utils/policySanitize.js 保持同步。
++// 基础集合（需求指定）：p br strong em ul ol li a img
++// 存量公告抽样补充：8 条公告里出现 20 个 span / 2 个 h2 / 2 个 div / 11 处 style，
++// 若严格只留 9 个标签，字号与颜色会全部丢失（违反「保留旧公告富文本排版」）。
++// 补充项均为无脚本执行能力的纯排版标签，style 属性另做危险 CSS 过滤。
++export const POLICY_ALLOWED_TAGS = [
++  'p', 'br', 'strong', 'em', 'ul', 'ol', 'li', 'a', 'img',
++  'span', 'div', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'u', 's', 'b', 'i',
++  'blockquote', 'hr', 'code', 'pre', 'sub', 'sup',
++  'table', 'thead', 'tbody', 'tfoot', 'tr', 'th', 'td'
++];
++
++// 危险 CSS：JS 执行、外部资源注入、标签逃逸、注释绕过
++const UNSAFE_CSS = /expression\s*\(|url\s*\(|@import|behavior\s*:|-moz-binding|javascript\s*:|vbscript\s*:|<|>|\\|\/\*/i;
++
++export function isSafePolicyCss(value) {
++  const s = String(value ?? '');
++  if (!s || UNSAFE_CSS.test(s)) return false;
++  return s.split(';').every((decl) => {
++    if (!decl.trim()) return true;
++    return /^\s*[a-z-]+\s*:\s*[^;{}]*$/i.test(decl);
++  });
++}
++
++// a 只允许 http/https；img 允许 http/https 与站内相对路径
++export function isSafePolicyAHref(value) {
++  return /^https?:\/\//i.test(String(value ?? '').trim());
++}
++
++export function isSafePolicyImgSrc(value) {
++  const s = String(value ?? '').trim();
++  if (!s) return false;
++  // 带协议的必须 http/https（挡住 javascript: / data: / vbscript:）
++  if (/^[a-z][a-z0-9+.-]*:/i.test(s)) return /^https?:\/\//i.test(s);
++  // 协议相对 URL（//player.bilibili.com）不算站内，拒绝
++  if (s.startsWith('//')) return false;
++  // /uploads/a.png、./a.png、a.png、#anchor 视为站内相对路径
++  return true;
++}
++
++const OPTIONS = {
++  allowedTags: POLICY_ALLOWED_TAGS,
++  allowedAttributes: {
++    '*': ['style'],
++    a: ['href', 'title', 'target', 'rel'],
++    img: ['src', 'alt', 'title', 'width', 'height']
++  },
++  allowedSchemes: ['http', 'https'],
++  allowedSchemesByTag: { a: ['http', 'https'], img: ['http', 'https'] },
++  allowProtocolRelative: false,
++  disallowedTagsMode: 'discard',
++  // script / style / iframe / object / embed 连内容一起删，避免脚本文本残留在正文里
++  nonTextTags: ['script', 'style', 'iframe', 'object', 'embed', 'textarea', 'option', 'noscript'],
++  transformTags: {
++    '*': (tagName, attribs) => {
++      for (const key of Object.keys(attribs)) {
++        const lower = key.toLowerCase();
++        // 删 on* 事件属性与 data-* 属性
++        if (lower.startsWith('on') || lower.startsWith('data-')) delete attribs[key];
++      }
++      if (attribs.style != null && !isSafePolicyCss(attribs.style)) delete attribs.style;
++      if (tagName === 'a') {
++        if (attribs.href != null && !isSafePolicyAHref(attribs.href)) delete attribs.href;
++        attribs.rel = 'noopener noreferrer';
++      }
++      if (tagName === 'img' && attribs.src != null && !isSafePolicyImgSrc(attribs.src)) {
++        delete attribs.src;
++      }
++      return { tagName, attribs };
++    }
++  }
++};
++
++export function sanitizePolicyHtml(html) {
++  return sanitizeHtml(String(html ?? ''), OPTIONS);
++}
+
+diff --git a/server/src/routes/policy.js b/server/src/routes/policy.js
+--- a/server/src/routes/policy.js
++++ b/server/src/routes/policy.js
+@@ -1,6 +1,7 @@
+ import express from 'express';
+ import { db, auth } from '../middleware/auth.js';
+ import { broadcast } from '../realtime.js';
++import { sanitizePolicyHtml } from '../utils/policySanitize.js';
+ 
+ const router = express.Router();
+ 
+@@ -66,15 +67,17 @@
+ });
+ 
+ // Create policy (role >= 3)
++// DEF-01：正文按白名单净化后再入库；历史公告不批量回写，由前端二次净化兜底。
+ router.post('/', auth(3), (req, res) => {
+   const { title, content, is_public = 0, is_top = 0 } = req.body;
+   if (!title || !content) {
+     return res.status(400).json({ code: 400, message: '请填写标题和正文' });
+   }
++  const cleanContent = sanitizePolicyHtml(content);
+   const result = db.prepare(`
+     INSERT INTO family_policy (title, content, is_public, is_top, publisher_id)
+     VALUES (?, ?, ?, ?, ?)
+-  `).run(title, content, is_public, is_top, req.user.id);
++  `).run(title, cleanContent, is_public, is_top, req.user.id);
+ 
+   broadcast('policy', { action: 'create', id: result.lastInsertRowid, title });
+   res.json({ code: 0, message: '发布成功', data: { id: result.lastInsertRowid } });
+@@ -94,7 +97,7 @@
+     WHERE id = ?
+   `).run(
+     title || policy.title,
+-    content || policy.content,
++    content ? sanitizePolicyHtml(content) : policy.content,
+     is_public !== undefined ? is_public : policy.is_public,
+     is_top !== undefined ? is_top : policy.is_top,
+     req.params.id
+
+diff --git a/web/package.json b/web/package.json
+--- a/web/package.json
++++ b/web/package.json
+@@ -9,21 +9,22 @@
+     "preview": "vite preview"
+   },
+   "dependencies": {
+-    "vue": "^3.5.0",
+-    "vue-router": "^4.4.0",
+-    "pinia": "^2.2.0",
+-    "element-plus": "^2.8.0",
+     "@element-plus/icons-vue": "^2.3.1",
+-    "axios": "^1.7.0",
+-    "echarts": "^5.5.0",
+-    "vue-echarts": "^7.0.3",
+     "@wangeditor/editor": "^5.1.23",
+     "@wangeditor/editor-for-vue": "^5.1.12",
+-    "dayjs": "^1.11.0"
++    "axios": "^1.7.0",
++    "dayjs": "^1.11.0",
++    "dompurify": "^3.5.0",
++    "echarts": "^5.5.0",
++    "element-plus": "^2.8.0",
++    "pinia": "^2.2.0",
++    "vue": "^3.5.0",
++    "vue-echarts": "^7.0.3",
++    "vue-router": "^4.4.0"
+   },
+   "devDependencies": {
+     "@vitejs/plugin-vue": "^5.1.0",
+-    "vite": "^5.4.0",
+-    "sass": "^1.78.0"
++    "sass": "^1.78.0",
++    "vite": "^5.4.0"
+   }
+ }
+
+diff --git a/web/package-lock.json b/web/package-lock.json
+--- a/web/package-lock.json
++++ b/web/package-lock.json
+@@ -13,6 +13,7 @@
+         "@wangeditor/editor-for-vue": "^5.1.12",
+         "axios": "^1.7.0",
+         "dayjs": "^1.11.0",
++        "dompurify": "^3.5.0",
+         "echarts": "^5.5.0",
+         "element-plus": "^2.8.0",
+         "pinia": "^2.2.0",
+@@ -1203,6 +1204,13 @@
+       "dependencies": {
+         "@types/lodash": "*"
+       }
++    },
++    "node_modules/@types/trusted-types": {
++      "version": "2.0.7",
++      "resolved": "https://registry.npmmirror.com/@types/trusted-types/-/trusted-types-2.0.7.tgz",
++      "integrity": "sha512-ScaPdn1dQczgbl0QFTeTOmVHFULt394XJgOQNoyVhZ6r2vLnMLJfBPd53SB52T/3G36VI1/g2MZaX0cwDuXsfw==",
++      "license": "MIT",
++      "optional": true
+     },
+     "node_modules/@types/web-bluetooth": {
+       "version": "0.0.21",
+@@ -1732,6 +1740,15 @@
+       "license": "MIT",
+       "dependencies": {
+         "ssr-window": "^3.0.0-alpha.1"
++      }
++    },
++    "node_modules/dompurify": {
++      "version": "3.5.0",
++      "resolved": "https://registry.npmmirror.com/dompurify/-/dompurify-3.5.0.tgz",
++      "integrity": "sha512-LYC0ZkE8P1V42JsRYTwMdme/2ET8SpOc5AA2eOFjP/IadvRd2fwiT4TVz5vkfy0XUx12aS2UaRkTnfVPNOv9vw==",
++      "license": "(MPL-2.0 OR Apache-2.0)",
++      "optionalDependencies": {
++        "@types/trusted-types": "^2.0.7"
+       }
+     },
+     "node_modules/dunder-proto": {
+
+diff --git a/web/src/utils/policySanitize.js b/web/src/utils/policySanitize.js
+--- /dev/null
++++ b/web/src/utils/policySanitize.js
+@@ -0,0 +1,82 @@
++import createDOMPurify from 'dompurify';
++
++// 与 server/src/utils/policySanitize.js 同一规格（两边必须同步）。
++// 服务端在发布/更新时净化，前端在渲染前再净化一次，用于兜底存量公告里的旧数据。
++export const POLICY_ALLOWED_TAGS = [
++  'p', 'br', 'strong', 'em', 'ul', 'ol', 'li', 'a', 'img',
++  'span', 'div', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'u', 's', 'b', 'i',
++  'blockquote', 'hr', 'code', 'pre', 'sub', 'sup',
++  'table', 'thead', 'tbody', 'tfoot', 'tr', 'th', 'td'
++];
++
++const POLICY_ALLOWED_ATTR = ['href', 'src', 'alt', 'title', 'target', 'rel', 'width', 'height', 'style'];
++
++const UNSAFE_CSS = /expression\s*\(|url\s*\(|@import|behavior\s*:|-moz-binding|javascript\s*:|vbscript\s*:|<|>|\\|\/\*/i;
++
++export function isSafePolicyCss(value) {
++  const s = String(value ?? '');
++  if (!s || UNSAFE_CSS.test(s)) return false;
++  return s.split(';').every((decl) => {
++    if (!decl.trim()) return true;
++    return /^\s*[a-z-]+\s*:\s*[^;{}]*$/i.test(decl);
++  });
++}
++
++export function isSafePolicyAHref(value) {
++  return /^https?:\/\//i.test(String(value ?? '').trim());
++}
++
++export function isSafePolicyImgSrc(value) {
++  const s = String(value ?? '').trim();
++  if (!s) return false;
++  if (/^[a-z][a-z0-9+.-]*:/i.test(s)) return /^https?:\/\//i.test(s);
++  if (s.startsWith('//')) return false;
++  return true;
++}
++
++// 浏览器里 dompurify 默认导出就是实例；无 window 时（Node 回归脚本）导出的是工厂函数。
++const DOMPurify = typeof window !== 'undefined'
++  ? (typeof createDOMPurify.sanitize === 'function' ? createDOMPurify : createDOMPurify(window))
++  : null;
++
++let hooked = false;
++function ensureHook() {
++  if (hooked || !DOMPurify) return;
++  DOMPurify.addHook('afterSanitizeAttributes', (node) => {
++    if (!node || typeof node.removeAttribute !== 'function') return;
++    for (const attr of Array.from(node.attributes || [])) {
++      const name = attr.name.toLowerCase();
++      if (name.startsWith('on') || name.startsWith('data-')) node.removeAttribute(attr.name);
++    }
++    if (node.hasAttribute('style') && !isSafePolicyCss(node.getAttribute('style'))) {
++      node.removeAttribute('style');
++    }
++    if (node.tagName === 'A') {
++      const href = node.getAttribute('href');
++      if (href != null && !isSafePolicyAHref(href)) node.removeAttribute('href');
++      node.setAttribute('rel', 'noopener noreferrer');
++    }
++    if (node.tagName === 'IMG') {
++      const src = node.getAttribute('src');
++      if (src != null && !isSafePolicyImgSrc(src)) node.removeAttribute('src');
++    }
++  });
++  hooked = true;
++}
++
++export function sanitizePolicyHtml(html) {
++  const raw = String(html ?? '');
++  // 无 DOM 环境（SSR / 异常兜底）退化为纯文本，绝不把原始 HTML 交给 v-html
++  if (!DOMPurify) return raw.replace(/<[^>]*>/g, '');
++  ensureHook();
++  return DOMPurify.sanitize(raw, {
++    ALLOWED_TAGS: POLICY_ALLOWED_TAGS,
++    ALLOWED_ATTR: POLICY_ALLOWED_ATTR,
++    ALLOW_DATA_ATTR: false,
++    ALLOW_ARIA_ATTR: false,
++    ALLOW_UNKNOWN_PROTOCOLS: false,
++    FORBID_TAGS: ['script', 'style', 'iframe', 'object', 'embed'],
++    FORBID_CONTENTS: ['script', 'style', 'iframe', 'object', 'embed'],
++    RETURN_TRUSTED_TYPE: false
++  });
++}
+
+diff --git a/web/src/views/PolicyDetail.vue b/web/src/views/PolicyDetail.vue
+--- a/web/src/views/PolicyDetail.vue
++++ b/web/src/views/PolicyDetail.vue
+@@ -19,7 +19,8 @@
+           </span>
+         </div>
+         <el-divider />
+-        <div class="detail-content" v-html="data.content"></div>
++        <!-- DEF-01：渲染前二次净化，兜底存量公告里的旧数据，不直接 v-html 原始正文 -->
++        <div class="detail-content" v-html="safeContent"></div>
+ 
+         <div v-if="userStore.isParent" class="detail-actions">
+           <el-button @click="router.push(`/policy/publish?id=${data.id}`)">编辑</el-button>
+@@ -31,12 +32,13 @@
+ </template>
+ 
+ <script setup>
+-import { ref, onMounted } from 'vue'
++import { ref, computed, onMounted } from 'vue'
+ import { useRoute, useRouter } from 'vue-router'
+ import { useUserStore } from '@/stores/user'
+ import { policy } from '@/api'
+ import { ElMessage, ElMessageBox } from 'element-plus'
+ import dayjs from 'dayjs'
++import { sanitizePolicyHtml } from '@/utils/policySanitize'
+ 
+ const route = useRoute()
+ const router = useRouter()
+@@ -44,6 +46,8 @@
+ 
+ const data = ref(null)
+ const loading = ref(false)
++
++const safeContent = computed(() => sanitizePolicyHtml(data.value?.content || ''))
+ 
+ const formatTime = (t) => dayjs(t).format('YYYY-MM-DD HH:mm')
+ 
+
+diff --git a/web/src/views/PolicyPublic.vue b/web/src/views/PolicyPublic.vue
+--- a/web/src/views/PolicyPublic.vue
++++ b/web/src/views/PolicyPublic.vue
+@@ -28,19 +28,23 @@
+         <span>时间：{{ formatTime(current.create_time) }}</span>
+       </div>
+       <el-divider />
+-      <div v-if="current" class="detail-content" v-html="current.content"></div>
++      <!-- DEF-01：公开公告同样先净化再渲染 -->
++      <div v-if="current" class="detail-content" v-html="safeCurrentContent"></div>
+     </el-dialog>
+   </div>
+ </template>
+ 
+ <script setup>
+-import { ref, onMounted } from 'vue'
++import { ref, computed, onMounted } from 'vue'
+ import { policy } from '@/api'
+ import dayjs from 'dayjs'
++import { sanitizePolicyHtml } from '@/utils/policySanitize'
+ 
+ const list = ref([])
+ const dialogVisible = ref(false)
+ const current = ref(null)
++
++const safeCurrentContent = computed(() => sanitizePolicyHtml(current.value?.content || ''))
+ 
+ const formatTime = (t) => dayjs(t).format('YYYY-MM-DD HH:mm')
+ 
+
+diff --git a/web/vite.config.js b/web/vite.config.js
+--- a/web/vite.config.js
++++ b/web/vite.config.js
+@@ -1,6 +1,23 @@
+ import { defineConfig } from 'vite'
+ import vue from '@vitejs/plugin-vue'
+ import path from 'path'
++
++// DEF-01：CSP 先以 Report-Only 运行（只上报、不阻断），观察被拦截资源后再切强制策略。
++// 页面 HTML 由 vite dev(3000) / vite preview(8765) 提供，响应头必须加在这一层；
++// 后端 8766 只提供 /api 与 /uploads，在那里加 CSP 覆盖不到页面。
++// Element Plus 大量内联样式，style-src 短期保留 'unsafe-inline'。
++const CSP_REPORT_ONLY = [
++  "default-src 'self'",
++  "script-src 'self' 'unsafe-inline' 'unsafe-eval'",
++  "style-src 'self' 'unsafe-inline'",
++  "img-src 'self' data: http: https:",
++  "font-src 'self' data:",
++  "connect-src 'self' http: https: ws: wss:",
++  "media-src 'self' http: https: blob:",
++  "object-src 'none'",
++  "base-uri 'self'",
++  "frame-ancestors 'self'"
++].join('; ')
+ 
+ export default defineConfig({
+   plugins: [vue()],
+@@ -14,6 +31,7 @@
+     // 开发服务器端口（不自启动，npm run dev 手动起；生产端口 8765 见 preview）
+     port: 3000,
+     strictPort: true,
++    headers: { 'Content-Security-Policy-Report-Only': CSP_REPORT_ONLY },
+     // 上传经此代理到 8766 后端。Node 18+ 默认 requestTimeout=300s，大文件
+     // 上传超过 5 分钟会在这一层就被掐断（还轮不到后端），必须同样关闭。
+     configureServer(server) {
+@@ -37,6 +55,7 @@
+   preview: {
+     host: '0.0.0.0',
+     port: 8765,
++    headers: { 'Content-Security-Policy-Report-Only': CSP_REPORT_ONLY },
+     configurePreviewServer(server) {
+       const bump = (h) => { if (h) h.requestTimeout = 0 }
+       bump(server.httpServer)
+

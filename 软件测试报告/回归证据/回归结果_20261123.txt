@@ -1,0 +1,111 @@
+吾家 · FamilyHub  P0-A 回归结果
+日期：2026-11-23
+版本：V1.1（2026-11-23 03:38 用户复核后更正状态、补齐逐条明细，见第七节）
+范围：DEF-01 公告 XSS、DEF-09 云盘目录归属
+约束：不动 JWT / CORS / SSE / DEF-21，不改生产库，不修改历史数据
+
+一、环境
+- 后端：隔离实例 127.0.0.1:8799，代码复制自 server/src，数据库为生产库的
+  只读备份（sqlite3 backup 快照）；云盘根目录、日志目录均落在隔离目录内，
+  全程未写生产库、未写生产云盘目录。
+- 前端净化层：jsdom 加载 web/src/utils/policySanitize.js，按真实 DOM 校验
+  脚本节点与 on* 属性。
+- 前端构建：npm run build -- --outDir .buildtmp-p0a --emptyOutDir
+  ✓ built in 26.59s，新增 policySanitize-CK78BVrW.js（33.26 kB / gzip 12.88 kB）。
+  当时仅做编译验证；【V1.1 更正】同日 03:11 已用 .buildtmp-release 换血正式
+  web/dist 并上架 8765，原「未换血正式 dist」一句已过时，详见第七节。
+- 回归脚本：C:\Temp\fh\verify\regression.mjs（临时目录，未落入仓库，未触碰 DEF-21）。
+  【V1.1】P0-B 之后已适配强密钥：从隔离 .env 读取 JWT_SECRET，签发固定
+  HS256 + issuer/audience；并在开头补 family_policy 清理，保证复跑幂等。
+- 测试账号 / 目录：均在隔离库副本内临时创建，测完不回写生产库。
+
+二、结果：23 条用例，23 通过，0 失败，无新增高/中危
+【V1.1 补齐逐条明细。原表把 8 条存量公告合并成一行，正文只显示 15 行，
+ 实际脚本里是 23 次 check() —— 用户复核时的判断成立。】
+
+ 编号        用例                                                      结果
+ ---------  --------------------------------------------------------  ------
+ POL-12-01  发布含 script / img onerror / javascript: / iframe /
+            data-w-e / onclick 的公告 -> 200                            PASS
+ POL-12-02  详情接口返回内容不含任何可执行标签                          PASS
+ POL-12-03  公开接口返回内容同样已净化                                  PASS
+ LEGACY-01  旧公告 ID1  段落/列表/图片排版保留且无脚本                  PASS
+ LEGACY-02  旧公告 ID3  段落/列表/图片排版保留且无脚本                  PASS
+ LEGACY-03  旧公告 ID7  段落/列表/图片排版保留且无脚本                  PASS
+ LEGACY-04  旧公告 ID8  段落/列表/图片排版保留且无脚本                  PASS
+ LEGACY-05  旧公告 ID9  段落/列表/图片排版保留且无脚本                  PASS
+ LEGACY-06  旧公告 ID11 段落/列表/图片排版保留且无脚本                  PASS
+ LEGACY-07  旧公告 ID12 段落/列表/图片排版保留且无脚本                  PASS
+ LEGACY-08  旧公告 ID13 段落/列表/图片排版保留且无脚本                  PASS
+ LEGACY-09  旧公告 ID13 的 B 站 iframe 按安全要求移除（未回写库）      PASS
+ CLD-12-01  上传到不存在的目录 999999 -> 400「目标目录不存在」          PASS
+ CLD-12-02  校验失败后 multer 临时文件已清理（0 -> 0，无孤儿）         PASS
+ CLD-20-01  用户 B 指定用户 A 的私有目录 -> 400「目标目录不属于当前云盘」PASS
+ CLD-20-02  校验失败后临时文件已清理（0 -> 0）                          PASS
+ CLD-XX-01  家庭上传指定私有目录 -> 400「目录与云盘类型不匹配」         PASS
+ CLD-XX-02  正常目录上传 -> 200                                          PASS
+ CLD-XX-03  正常上传后能在目录列表中查到该文件                          PASS
+ MOVE-01    移动文件到他人私有目录 -> 400                                PASS
+ MOVE-02    移动文件到不存在目录 -> 400                                  PASS
+ MOVE-03    移回根目录 -> 200                                            PASS
+ ORPHAN-01  只读盘点 folder_id 指向不存在目录的记录：0 条，
+            本提交未批量删除                                            PASS
+
+ 合计：3(POL-12) + 8(逐条旧公告) + 1(ID13 iframe) + 7(云盘)
+      + 3(MOVE) + 1(孤儿盘点) = 23 条，23 PASS / 0 FAIL。
+
+三、白名单抽样说明（与「保留旧公告富文本排版」的取舍）
+生产库 8 条存量公告抽样：p 36、span 20、strong 18、br 7、h2 2、ol 4、li 16、
+div 2、iframe 2；属性 style 11、data-w-e-type 1、src 1。
+需求指定的 9 个基础标签（p br strong em ul ol li a img）之外，补充了
+span / div / h1~h6 / u / s / b / i / blockquote / hr / code / pre / sub / sup /
+table 系列等纯排版标签，并允许 style 属性但对危险 CSS（expression()、
+url()、@import、behavior、-moz-binding、标签逃逸）做过滤。
+原因：若严格只留 9 个标签，ID3/11/12 的字号与颜色会全部丢失，违反
+「保留旧公告富文本排版」验收项。
+<script> / <style> 标签 / <iframe> / <object> / <embed> / on* 属性 /
+javascript: 协议 / data-* 属性仍全部删除，安全目标不变。
+已知影响：a 标签按要求只允许 http/https，站内相对链接会被去掉 href；
+ID13 的 B 站嵌入视频被移除，如需保留请改用 http/https 超链接。
+
+四、变更集
+DEF-01、DEF-09 两个独立变更集，补丁见同目录 DEF-01.patch / DEF-09.patch。
+【V1.1 更正】原写「项目当前不是 git 仓库、无 commit hash」已过时：
+同日已 git init 并重建历史，真实提交号为
+  DEF-01  b3d1b03a6ee3eb053206541fccc009d264b057bc
+  DEF-09  4cbb88430d6533bd609e45dc682929d501fc2ebd
+补丁文件及 SHA-256 编号（DEF-01@f6dd41c980ec、DEF-09@cad422a8150d）
+仍保留作独立变更集证据，但不再是唯一标识。
+
+五、CSP 状态（V1.1 更正）
+- 代码事实：web/vite.config.js:9-20 定义 CSP_REPORT_ONLY；:34 注入
+  server.headers（dev 3000）；:58 注入 preview.headers（正式 8765）。
+  线上实测 8765 返回 Content-Security-Policy-Report-Only 响应头。
+  所以「代码里没有 CSP」不成立 —— 但它是 Report-Only（只上报不阻断），
+  影院 8767 完全没有 CSP 头，后端 8766 也没有安全响应头。
+- 状态口径：按「完成 = 强制生效」计，应记为
+  「净化完成、CSP 部分完成（仅 8765 Report-Only）」。
+- 归属调整：把「升级为强制 CSP + 覆盖影院 8767 + 后端安全头」归入
+  P2 / DEF-15（与开发组审阅意见 P2 行的「404 JSON 与安全头」合并），
+  不再计入 P0-A 已完成项。
+
+六、DEF-02 状态（V1.1 更正）
+密钥轮换已于 03:24 由 process-manager 热重启切换到生产 8766，旧会话全部失效，
+属于「已完成并生效」，不是待排期事项。详见
+回归结果_DEF-02_20261123.txt（SEC-09 隔离 23/23 PASS、正式服务 8/8 PASS）。
+必须通知全家各端重新登录，隐私空间重新输入 6 位密码解锁。
+
+七、事后核对修订记录（2026-11-23 03:38）
+用户逐条复核两份回归证据、补丁与线上状态后，本文件做如下更正：
+1. 更正「未换血正式 dist」：03:11 已上架，8765 主包已引用净化 chunk。
+2. 更正「项目不是 git 仓库、无 commit hash」：已 git init，见第四节。
+3. 补齐 23 条逐条明细，原表把 8 条存量公告合并成 1 行导致只显示 15 行。
+4. 第五节澄清 CSP 实际状态，并把「强制 CSP」归到 P2 / DEF-15。
+5. 第六节更正 DEF-02 为已生效，需通知全家重新登录。
+6. 复核另发现 DEF-09 管理员移动路径缺陷：move 的 resolveFolder 误用
+   req.user.id 作私有目录属主基准，已改为 file.drive_user_id，并补
+   MOVE-04 / MOVE-05 两条用例；详见 回归结果_复核_20261123.txt（27/27 PASS）。
+7. 公开公告接口已加「响应时净化」（不回写数据库），跨端渲染风险闭环，
+   详见 回归结果_复核_20261123.txt。
+8. 只读盘点报告「457 条」与表格相加 461 的差额为 cloud_folder 4 条单列，
+   已在该 DOCX 中补口径说明。

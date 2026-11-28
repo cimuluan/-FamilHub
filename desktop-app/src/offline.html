@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>服务暂时连不上</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    display: flex; align-items: center; justify-content: center;
+    background: #f4f4f5; color: #18191c;
+    font-family: 'PingFang SC', 'Microsoft YaHei', 'HarmonyOS Sans SC', system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  .box {
+    width: 460px; max-width: 90vw; padding: 44px 40px 36px;
+    background: #fff; border: 1px solid #e3e5e7; border-radius: 16px;
+    box-shadow: 0 6px 24px rgba(0, 0, 0, .08); text-align: center;
+  }
+  .logo {
+    width: 76px; height: 76px; margin: 0 auto 22px; border-radius: 18px;
+    background: linear-gradient(180deg, #fc8bab, #f04e7e);
+    display: flex; align-items: center; justify-content: center;
+    box-shadow: 0 8px 20px rgba(240, 78, 126, .28);
+  }
+  .logo svg { width: 40px; height: 40px; margin-left: 4px; }
+  h1 { margin: 0 0 12px; font-size: 20px; font-weight: 700; }
+  p { margin: 0 0 10px; font-size: 14px; line-height: 1.7; color: #61666d; }
+  p.hint { font-size: 13px; color: #9499a0; }
+  button {
+    margin: 18px 0 14px; height: 42px; padding: 0 30px; border: none; border-radius: 8px;
+    background: #fb7299; color: #fff; font-size: 15px; font-weight: 600; cursor: pointer;
+    font-family: inherit; transition: background .2s;
+  }
+  button:hover { background: #f04e7e; }
+  button:disabled { background: #f2b3c5; cursor: default; }
+  .url { font-size: 12px; color: #9499a0; word-break: break-all; margin: 0; }
+  .dot { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: #ff8c00; margin-right: 6px; vertical-align: 1px; }
+</style>
+</head>
+<body>
+  <div class="box">
+    <div class="logo">
+      <svg viewBox="0 0 24 24" fill="#fff"><path d="M8 5v14l11-7z"/></svg>
+    </div>
+    <h1>影院服务暂时连不上</h1>
+    <p>电脑上的吾家影院服务可能没有启动，或正在重启。</p>
+    <p class="hint"><span class="dot"></span>请确认 start.bat 已在运行 —— 应用会每 12 秒自动重试一次。</p>
+    <button id="btn" onclick="retry()">重新连接</button>
+    <p class="url">__TARGET__</p>
+  </div>
+<script>
+  function retry() {
+    var b = document.getElementById('btn');
+    b.disabled = true;
+    b.textContent = '正在连接…';
+    try { window.chrome.webview.postMessage('retry'); } catch (e) { location.reload(); }
+    setTimeout(function () { b.disabled = false; b.textContent = '重新连接'; }, 3000);
+  }
+</script>
+</body>
+</html>

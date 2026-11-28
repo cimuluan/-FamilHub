@@ -1,0 +1,37 @@
+{
+  "name": "familyhub-server",
+  "version": "1.0.0",
+  "description": "FamilyHub - Family Internal Network Platform Backend",
+  "type": "module",
+  "main": "src/app.js",
+  "scripts": {
+    "start": "node src/boot.js",
+    "dev": "node --watch src/boot.js",
+    "init-db": "node src/database.js",
+    "test:regression": "node tests/regression.mjs",
+    "test:api": "node tests/api-suite.mjs",
+    "test:cors": "node tests/cors-header.mjs",
+    "test:mail": "node tests/mail-suite.mjs",
+    "test:mail-acceptance": "node tests/mail-acceptance.mjs",
+    "test:backup": "node tests/backup-suite.mjs",
+    "test:backup-probe": "node tests/project-root-probe.mjs",
+    "test:ai-policy": "node tests/ai-policy-suite.mjs",
+    "test:clean": "node tests/clean.mjs"
+  },
+  "dependencies": {
+    "archiver": "^8.0.0",
+    "bcryptjs": "^2.4.3",
+    "better-sqlite3": "^11.3.0",
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.5",
+    "exceljs": "^4.4.0",
+    "express": "^4.21.0",
+    "jsonwebtoken": "^9.0.2",
+    "multer": "^1.4.5-lts.1",
+    "nodemailer": "^6.10.1",
+    "sanitize-html": "^2.18.2"
+  },
+  "devDependencies": {
+    "jsdom": "^31.0.1"
+  }
+}

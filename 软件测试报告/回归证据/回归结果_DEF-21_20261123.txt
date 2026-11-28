@@ -1,0 +1,137 @@
+吾家 · FamilyHub  DEF-21 回归基线入库结果
+版本：V1.1（2026-11-23 14:24 测试组复核后按 27/27 收口；V1.0 的 28/28 口径作废）
+日期：2026-11-23
+范围：server/tests/*（lib/isolated-server.mjs、regression.mjs、api-suite.mjs、README.md、clean.mjs）、server/package.json 测试脚本
+约束：不依赖 C:\Temp / 个人 Temp；只连「生产库只读快照」的隔离实例 8799；不写生产库、不写生产云盘、不打印 .env 与密钥；
+      不改 policy.js / cloud.js / auth / CORS / SSE，不夹带业务修复。
+
+一、执行命令（工作目录 E:\chenl\Documents\项目\vue3\个人博客\server）
+  npm install --save-dev jsdom      # 一次性，落地 jsdom@31.0.1（回归脚本用 jsdom 加载前端净化层）
+  npm run test:regression
+  npm run test:api
+  npm run test:clean                # 清理隔离运行目录后复跑，验证幂等
+  FH_TEST_DROP_POLICY=8 npm run test:regression   # 仅负向自测「存在性断言」，常规不执行
+
+二、环境
+  Node.js v22.22.2 / Windows / 隔离端口 8799（FH_TEST_PORT 可覆盖）
+  隔离根目录：server/tests/.runtime（FAMILYHUB_TEST_HOME 可覆盖；已加入 .gitignore）
+  隔离实例：复制 server/src → 仓库内隔离目录；node_modules 为 junction；生产库以 readonly 打开后 backup 快照；
+            每次生成 96 位十六进制随机 JWT_SECRET，只写入隔离目录 .env（不打印、不读生产 server/.env）
+  生产库：仅 readonly 打开做快照，套件未对生产库执行任何 INSERT / UPDATE / DELETE
+  隔离库写入（允许且仅限副本）：regression 建 P0A_* 测试账号与目录；api 套件在副本内重置 admin 测试口令
+
+三、结果（当前事实）
+  1) npm run test:regression
+     27/27 PASS，0 FAIL，REGRESSION: PASS，退出码 0
+     收口口径：旧公告用例固定 8 条真实存量 ID（1/3/7/8/9/11/12/13）；循环内加存在性断言，
+               缺任一条则该条明确 FAIL，不静默跳过（空内容不允许 PASS）。
+     test:clean 后复跑：仍 27/27 PASS（隔离库每次重建，测试数据自清，可重复执行）
+
+     存在性断言负向自测（受控，仅隔离库副本删一条公告）：
+       $ FH_TEST_DROP_POLICY=8 npm run test:regression
+       FAIL | 旧公告 ID8 段落/列表/图片排版保留且无脚本 | 快照中缺少 ID8 → FAIL
+       === TOTAL 27 | PASS 26 | FAIL 1 ===
+       FAILED CASES: 旧公告 ID8 段落/列表/图片排版保留且无脚本
+       REGRESSION: FAIL（退出码 1）
+     → 证明「缺一条明确失败、不静默跳过」，且断言总数仍为 27，不会因缺失而变成 26 条。
+
+  2) npm run test:api
+     用例 204 个，通过 186，失败 18，通过率 91.2%，退出码 1
+     原始基线：204 / 183 / 21（89.7%）→ 当前事实：204 / 186 / 18（91.2%）
+     退出码 1 为 report-only，不挡 CORS 工单；若作 CI 门禁另列 P1（known-failures manifest，
+     仅当失败集合与清单完全匹配时才 exit 0）。
+     结果文件：server/tests/.runtime/api/api-results.json（运行时产物，不入库）
+
+四、与原始基线 204/183/21 的差异对账
+  基线 21 条失败清单取自 软件测试报告/吾家FamilyHub_软件测试用例表_20261123.xlsx「测试用例」表「结论」列
+  （统计：通过 183 / 失败 21，与报告一致）。
+
+  转通过 4 条（与已完成的缺陷修复一一对应）：
+    POL-12  公告正文危险标签过滤            → DEF-01 服务端入库净化 + 读接口响应净化
+    CLD-12  上传到不存在的 folder_id        → DEF-09 resolveFolder 统一校验
+    CLD-20  上传到他人的私有文件夹          → DEF-09 resolveFolder 统一校验
+    SEC-09  默认 JWT 密钥可伪造管理员令牌    → DEF-02 强密钥 + HS256 / issuer / audience
+
+  新增失败 1 条（测试数据依赖差异，不是功能回归）：
+    ACC-08  月度汇总金额：用例断言写死「收入合计 5000」，隔离库为生产快照，
+            其中包含真实家庭 11 月记账数据（实际收入合计 6604.9）。
+            未改业务代码、未改用例断言、未改快照数据。
+
+  其余 17 条失败与基线完全一致：
+    AUTH-03 / AUTH-13 / AUTH-14 / AUTH-21、POL-07、PUR-04 / PUR-05、VOT-07 / VOT-11、
+    SCH-07、ACC-05 / ACC-06 / ACC-07 / ACC-11、SEC-04 / SEC-06 / SEC-07
+
+  对账：21 - 4 + 1 = 18 ✓
+
+五、按模块（当前 / 基线）
+  认证 17/21（基线 81.0%）   公告 11/12（基线 83.3%）   采购 10/12（83.3%）
+  投票 9/11（81.8%）         日程 6/7（85.7%）           记账 6/11（基线 63.6%）
+  云盘 20/20（基线 18/20）   安全 6/9（基线 55.6%）      其余分组全部通过
+
+六、改动文件
+  server/tests/lib/isolated-server.mjs   新增：隔离实例启动器（复制 src / junction / 只读快照 / 随机密钥）
+  server/tests/regression.mjs            新增 + V1.1 收口：固定 8 条旧公告 ID、存在性断言、负向自测钩子
+  server/tests/api-suite.mjs             新增：来自个人 Temp 的 api-suite.mjs，按现有环境与 schema 适配
+  server/tests/README.md                 新增 + V1.1 对齐：27/27、204/186/18、ID14 排除、report-only
+  server/tests/clean.mjs                 新增：清理隔离运行目录（先摘 junction 再递归删除）
+  server/package.json                    test:regression / test:api / test:clean；devDependencies + jsdom
+  server/package-lock.json               依赖锁定
+  .gitignore                             server/tests/.runtime/
+
+七、适配说明（不夹带业务修复）
+  1. 路径：只用 FAMILYHUB_TEST_HOME / FH_TEST_PORT 环境变量，默认落仓库内 server/tests/.runtime
+  2. 管理员口令：生产快照 admin 口令不是基线口令 Family@2026，仅在「隔离库副本」内重置，生产库零写入、不打印哈希
+  3. DEF-02 之后无默认密钥：回归脚本用隔离随机密钥按 HS256 + issuer/audience 签发测试 token
+  4. Node 22 的 fs.cpSync 在本机中文路径下会原生崩溃（Git Bash 表现为 exit 127、无堆栈），
+     改为 readdir + copyFileSync 手写递归复制
+  5. BASE 固定由端口派生（127.0.0.1:<port>），不提供外部地址覆盖，杜绝误连生产 8766
+  6. SYS-03 只用 role=3 账号验证 POST /api/system/shutdown 返回 403，不实际执行关机
+
+八、提交信息
+  入库提交：45d59287246a1d94235e8e2da06178ff98c52eeb
+  test(DEF-21): 回归测试套件入库 server/tests（隔离实例 + 可复跑基线）
+
+  git show --stat 45d5928：
+commit 45d59287246a1d94235e8e2da06178ff98c52eeb
+test(DEF-21): 回归测试套件入库 server/tests（隔离实例 + 可复跑基线）
+
+ .gitignore                                         |    3 +
+ server/package-lock.json                           |  350 ++++
+ server/package.json                                |    8 +-
+ server/tests/README.md                             |   55 +
+ server/tests/api-suite.mjs                         | 1715 ++++++++++++++++++++
+ server/tests/clean.mjs                             |   23 +
+ server/tests/lib/isolated-server.mjs               |  118 ++
+ server/tests/regression.mjs                        |  208 +++
+ 软件测试报告/回归证据/回归结果_DEF-21_20261123.txt |   83 +
+ 9 files changed, 2562 insertions(+), 1 deletion(-)
+
+  git status --short（45d5928 之后）：
+  （空，工作树干净）
+
+  补录提交：828bd38（docs(DEF-21): 补录 git show --stat 与 git status --short 输出）
+  基线收口提交：bed8a9692bd6de8a6b2cc2eb35dd06333516e443
+  test(DEF-21): 回归基线收口 27/27（固定旧公告白名单 + 存在性断言）
+  （本文件 V1.1 随该提交入库；此行由后续 docs 提交补录实际哈希）
+
+  git show --stat bed8a96：
+commit bed8a9692bd6de8a6b2cc2eb35dd06333516e443
+test(DEF-21): 回归基线收口 27/27（固定旧公告白名单 + 存在性断言）
+
+ server/tests/README.md                             | 22 ++++++---
+ server/tests/regression.mjs                        | 27 ++++++++--
+ 软件测试报告/回归证据/回归结果_DEF-21_20261123.txt | 57 ++++++++++++++--------
+ 3 files changed, 75 insertions(+), 31 deletions(-)
+  DOCX 相关提交（不属于 DEF-21）：533ecbc（第七节拆标题/升 V1.1）、928a144（第七节改 Heading 2）
+
+九、数据工单登记（同一张，只登记不删除）
+  cloud_file id=241            磁盘文件缺失（盘点已登记）
+  family_policy ID13           原始正文含 B 站 iframe（读接口响应净化已兜底，未回写）
+  family_policy ID14           id=14, title='ces', is_public=0, publisher_id=1,
+                               create_time=2026-11-23 03:02:58, content='<p><br /></p>'
+                               生产测试垃圾；已从旧公告回归白名单排除，盘点 DOCX 不再为它改动。
+  三项均未执行 UPDATE / DELETE，未删文件；是否删除由使用者确认。
+
+十、下一步
+  CORS 白名单第一版：只出调用方清单与 allowlist 设计，不改代码（独立设计稿）。
+  清单确认后再动代码；SSE、P2/DEF-15 在其后。

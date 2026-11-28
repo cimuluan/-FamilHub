@@ -1,0 +1,109 @@
+吾家 · FamilyHub  复核回归结果（用户 03:38 逐条核对后）
+日期：2026-11-23
+范围：DEF-09 管理员移动路径修复、DEF-01 公告读接口加固、证据与报告口径修订
+约束：不改生产库、不修改历史数据、不动 CORS / SSE token / DEF-21
+
+一、复核结论速览
+用户指出                                    核实结果              处置
+DEF-09 管理员移动路径被改坏                  属实                  已修 + 补 2 条用例
+P0-A 报告「未换血正式 dist」过时             属实（03:11 已上架）  已更正为 V1.1
+P0-A 报告 23 条但正文只有 15 行              属实（8 条公告合并）  已补逐条明细
+文档写 CSP、代码里没有 CSP                  部分不成立（有 Report-Only）状态更正 + 归 P2/DEF-15
+DEF-02 已改生产、非待排期                    属实                  再确认并提醒重新登录
+盘点 457 与表格 461 差 4                     属实（cloud_folder 4） 已补口径说明
+公开公告仍返回 1 个 iframe                   属实                  已做接口响应净化
+
+二、DEF-09：管理员移动路径（确认为真实缺陷，已修）
+- 代码事实：cloud.js:796-804 的权限检查允许 role>=3 的管理员代管他人私有文件；
+  但 :807 的 resolveFolder(..., req.user.id) 用「操作者 id」作私有目录属主基准。
+  baseline（git d1fc707）原实现只把 folder_id 转成数字、不校验属主，
+  因此「移回原属主目录」原本允许，DEF-09 后反而被 400 拦住；
+  「移到管理员自己目录」则能通过，产生 drive_user_id=原属主 /
+  folder_id=管理员目录 的跨盘孤儿。用户两条推演均成立。
+- 修复：改用 file.drive_user_id 作基准（家庭盘不走属主校验，null 不影响）。
+  /private/upload、/family/upload、/folders 三处仍用 req.user.id：
+  上传时文件属主、新建目录属主本就是当前用户，无同类问题，未改动。
+- 新增用例（隔离实例 8799）：
+  MOVE-04   管理员把他人文件移回原属主目录 -> 200                    PASS
+  MOVE-05   管理员把他人文件移到自己目录   -> 400                    PASS
+  MOVE-05b  断言未产生跨盘孤儿（属主与目录属主一致）                  PASS
+
+三、DEF-01：公开公告接口响应净化（主动加固）
+- 用户关切：/api/policy/public 仍返回 ID13 的 1 个 iframe，若其它端直接渲染 HTML 有风险。
+- 各端排查：
+  web/src 仅 PolicyDetail.vue:23 / PolicyPublic.vue:32 两处 v-html，
+    均走 sanitizePolicyHtml() 二次净化；
+  cinema/src 无 v-html / 公告渲染，影院站不展示公告；
+  影院 APK MainActivity.java 仅注入 __FAMILYHUB_APP__ 与全屏回调，不渲染 HTML；
+  WV吾家 NotifyService.kt 的 policy 分支只发纯文本通知
+    「家庭公告：<标题> / 点击查看详情」，用 setContentText / BigTextStyle，非 HTML；
+  原生壳（安卓 WV吾家 / 影院 APK / 电脑端 WV 壳）加载的都是 8765 / 8767
+    打包后的前端页面，因此与 Web 走同一层净化。
+  结论：目前没有第二处直接渲染公告 HTML 的地方。
+- 加固：policy.js 的 /public 与 /:id 读接口在「响应时」用同一个
+  sanitizePolicyHtml 净化后返回，不回写数据库、不批量改历史正文；
+  Web 前端二次净化保留作双保险。这样未来任何新端直接消费接口也安全。
+- 用例：POL-13 公开接口不再返回任何存量 iframe                          PASS
+  正式 8766 只读实测：public_count=6 / iframe_count=0
+  副作用说明：管理员编辑 ID13 时会看到已净化正文，保存后该条逐步变干净，
+  属于单条主动编辑，不是批量回写。
+
+四、P0-A 证据修订（回归结果_20261123.txt 已升 V1.1）
+1. 「未换血正式 dist」已过时：03:11 已用 .buildtmp-release 换血并上架 8765，
+   实测 8765 返回 200，dist 含 policySanitize-CK78BVrW.js，
+   且 index / PolicyDetail / PolicyPublic 三个 chunk 均引用它。
+2. 「项目不是 git 仓库、无 commit hash」已过时：已 git init，真实提交号见该文第四节。
+3. 23 条逐条明细已补齐：3(POL-12) + 8(逐条旧公告) + 1(ID13 iframe)
+   + 7(云盘) + 3(MOVE) + 1(孤儿) = 23；原表把 8 条公告合并成 1 行，
+   正文才只显示 15 行。用户判断成立。
+4. CSP 状态澄清见第五节。
+
+五、CSP 状态与归属
+- 代码事实：web/vite.config.js:9-20 定义 CSP_REPORT_ONLY，:34 注入
+  server.headers(dev 3000)、:58 注入 preview.headers(正式 8765)；
+  线上实测 8765 返回 Content-Security-Policy-Report-Only 头。
+  所以「代码里没有 CSP」不成立；但它是 Report-Only（只上报不阻断），
+  影院 8767 无 CSP 头、后端 8766 无安全头。
+- 按「完成 = 强制生效」口径，状态记为「净化完成、CSP 部分完成」。
+- 采纳用户建议：把「升级为强制 CSP + 覆盖 8767 + 后端安全头」归入
+  P2 / DEF-15（与开发组审阅意见 P2 行「404 JSON 与安全头」合并），
+  不再计入 P0-A 已完成项。
+
+六、DEF-02 生产状态
+- 用户复核确认：03:24 热重启已切换生产密钥，旧会话全部失效，8766 health 正常。
+- 本轮再次确认：8765/8767 200，8766 /api/health 200，
+  process-manager 日志 03:42:00 启动 / 03:42:07 进入监听
+  （本轮代码改动触发的又一次热重启，未手动 kill）。
+- 必须动作：通知全家各端重新登录、隐私空间重新解锁（前端 401 会自动跳登录页）。
+
+七、只读盘点 457 / 461 口径
+- inventory.json 实际：记账 35 + 采购 4 + 日程 1 + cloud_file 326
+  + 公告 9 + 购物车 60 + 计工本 22 = 457；
+  cloud_folder 4 条为目录结构，表格里与 cloud_file 写成「326 / 4」单列，
+  未计入 457；若计入则为 461。用户核算正确。
+- 已在盘点报告 DOCX 末尾补「七、计数口径说明」，注明 4 条单列。
+- 两项登记（id=241 磁盘文件缺失、公告 ID13 原始正文含 iframe）保持不变，
+  全程无 UPDATE / DELETE。
+
+八、回归结果
+- 隔离实例 8799（生产库只读快照）：27/27 PASS、0 FAIL。
+  较 P0-A 的 23 条新增 POL-13、MOVE-04、MOVE-05、MOVE-05b 共 4 条。
+- 脚本适配：P0-B 后不再有硬编码默认密钥，regression.mjs 改为从隔离
+  .env 读取 JWT_SECRET 并按 HS256 + issuer/audience 签发；开头补
+  family_policy 清理（外键约束），保证复跑幂等。
+- 正式服务：8765/8766/8767 健康；公开公告 iframe_count=0；
+  DEF-02 冒烟 8/8 PASS（见 回归结果_DEF-02_20261123.txt）。
+- 本轮未写生产库、未回写公告、未删除任何文件。
+
+九、改动文件
+- server/src/routes/cloud.js               move 属主基准改为 file.drive_user_id
+- server/src/routes/policy.js              /public 与 /:id 响应时净化
+- 软件测试报告/回归证据/回归结果_20261123.txt             V1.1 修订
+- 软件测试报告/回归证据/回归结果_复核_20261123.txt        本文件
+- 软件测试报告/回归证据/吾家FamilyHub_历史脏数据只读盘点报告_20261123.docx
+                                           补计数口径说明
+- C:\Temp\fh\verify\regression.mjs（临时目录，未入仓库）
+
+十、仍未排期
+CORS 白名单、SSE 短期票据跨端改造、DEF-21 测试套件入库、P1/P2 缺陷、
+强制 CSP 与 8767 安全头、id=241 与公告 ID13 的历史数据处置。

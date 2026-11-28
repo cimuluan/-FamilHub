@@ -1,0 +1,103 @@
+吾家 · FamilyHub  17 条失败用例合并修复批次结果
+版本：V1.0（2026-11-24）
+日期：2026-11-24
+范围：A 组 11 条输入校验 + B 组 5 条认证/安全；ACC-08 由测试侧单独改断言，开发组不动代码。
+边界：不动 cors.js / app.js 的 CORS 部分（生产保持 report）；不改弱断言；不写生产库；
+      历史数据 cloud_file id=241、family_policy ID13/14 只登记不删除。
+
+一、验收命令（PowerShell，工作目录 E:\chenl\Documents\项目\vue3\个人博客\server）
+  npm run test:regression
+  $env:FH_CORS_MODE='report'; npm run test:api
+  $env:FH_CORS_MODE='enforce'; npm run test:api
+  npm run test:cors
+  npm run test:clean
+  （PowerShell 输出需先设 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8，否则中文日志乱码）
+
+二、环境
+  Node.js v22.22.2 / Windows / 隔离端口 8799（API）、8799+8798（CORS header）
+  隔离实例：生产库 readonly 快照 + 随机 JWT_SECRET；套件对生产库零写入
+  退出码：test:api / test:regression / test:cors 均为 0（ACC-08 已由测试侧改为动态期望）
+
+三、实际结果
+  1) npm run test:regression
+     === TOTAL 27 | PASS 27 | FAIL 0 ===，REGRESSION: PASS
+  2) $env:FH_CORS_MODE='report'; npm run test:api
+     用例 204 个，通过 204，失败 0，通过率 100%
+     ACC-08：PASS（已改为“基线+5000/基线+200”动态期望）
+     SEC-04：PASS
+  3) $env:FH_CORS_MODE='enforce'; npm run test:api
+     用例 204 个，通过 204，失败 0，通过率 100%
+     ACC-08：PASS（同上）；SEC-04：PASS
+  4) npm run test:cors
+     === TOTAL 10 | PASS 10 | FAIL 0 ===，CORS-HEADER: PASS
+  5) npm run test:clean
+     隔离运行目录已清理；8799 / 8798 端口释放
+  结论：**204/204/0，测试侧复跑通过；ACC-08 已由测试侧改为动态期望，开发组未改业务汇总逻辑。**
+
+四、16 条转通过明细
+  A 组输入校验（11 条）
+    AUTH-13 注册手机号格式 → 注册口校验 ^1[3-9]\d{9}$，400「手机号格式错误」
+    AUTH-14 注册密码强度   → 注册口校验 ≥8 位且含字母+数字，400「密码强度不足」
+    POL-07  非法分页参数   → 查询前校验 page/pageSize 为正整数且 pageSize≤200，400 不进 SQL
+    PUR-04  负数价格       → 服务端 Number(price) 有限且 ≥0，400「价格非法」
+    PUR-05  数量为 0       → 服务端 Number(quantity) 为正整数，400「数量非法」
+    VOT-07  跨投票选项 ID  → 查 vote_option 归属，数量不符 400「选项不属于该投票」
+    VOT-11  重复提交选项   → Set 去重校验，400「选项重复」，重复项不写库、不计数
+    SCH-07  非法时间格式   → 严格 YYYY-MM-DD HH:mm:ss + 真实日期校验，400 前不写库
+    ACC-05  负数金额       → Number(amount) 有限且 >0，400「金额非法」
+    ACC-06  非数字金额     → 同上，'abc' → NaN → 400
+    ACC-07  非法收支类型   → type 仅允许 1/2，400「收支类型非法」
+  B 组认证与安全（5 条）
+    AUTH-03 不存在账号登录 → 与密码错误统一 401「手机号或密码错误」，不暴露账号存在性
+    AUTH-21 登录失败限流   → 账号+IP 联合维度，5 分钟窗口失败 5 次触发 429，锁定 5 分钟
+    SEC-06  未知 API 路由   → /api/* 未匹配统一 JSON 404，不影响静态文件与前端路由
+    SEC-07  安全响应头     → 全局最小集合 X-Content-Type-Options: nosniff，不上整套 CSP
+    ACC-11  CSV 公式注入   → 字符串字段 = + - @ 前缀前置单引号；金额数字列不转义，负数原样
+
+五、四项口径落地（与测试组确认一致）
+  1. AUTH-21：账号+IP 联合维度（避免共用出口 IP 全员被锁）；5min/5 次；锁定 5min；
+     进程内存、重启清零（当前单机部署）。第 6 次失败即 429，满足「10 次内出现 429」。
+  2. SEC-07：只补 X-Content-Type-Options: nosniff。
+  3. ACC-11：只对 category/remark 等字符串字段转义；amount 独立数字列不过 esc，
+     负数金额 -50 保持原值，不被误转成文本。
+  4. AUTH-13/14：按现有用例预期，不放宽。**登录接口不加手机号格式校验**——
+     admin 账号登录用 phone='admin'，加了会破坏全部管理员链路。
+  补充：AUTH-09 禁用账号仍按既有契约返回 403，仅「账号不存在」分支改为 401。
+
+六、改动文件
+  server/src/routes/auth.js        注册格式/强度校验；登录统一 401 + 限流
+  server/src/routes/accounting.js  记账 POST 校验；CSV 公式注入转义
+  server/src/routes/policy.js      分页参数校验
+  server/src/routes/purchase.js    采购价格/数量校验
+  server/src/routes/vote.js        选项归属与重复校验
+  server/src/routes/schedule.js    日程时间格式校验
+  server/src/app.js                nosniff 响应头 + /api/* JSON 404
+  server/tests/README.md           基线口径更新
+  本证据文件                        新增
+
+七、提交信息
+  A 组：31134f11b7fca53d6130535b0370e8b0b602e895
+        fix(validation): A 组 11 条输入校验（注册/分页/采购/投票/日程/记账）
+        6 files changed, 72 insertions(+), 6 deletions(-)
+  B 组：97d06169e0179e93de67eba1408824c15816c38f
+        fix(auth-security): B 组 5 条认证与安全修复
+        3 files changed, 72 insertions(+), 3 deletions(-)
+  docs：本文件随 docs 提交入库，实际哈希见回报（不额外增加第四组提交）
+
+八、风险与未做
+  - 生产 8766 由进程守护自动重启加载新业务代码；CORS 部分未动，仍为默认 report，enforce 单独收口
+  - 限流计数在进程内存，重启清零；若将来多实例部署需换共享存储（当前单机，不构成风险）
+  - AUTH-21 的 IP 取值优先 `x-forwarded-for`：内网直连问题不大；若将来走公网或反代，
+    必须配置可信代理或剥离客户端伪造的 XFF，否则限流可被绕过（测试组提示，当前不作本批次阻塞）
+  - ACC-08 已由测试侧改为“基线+5000/基线+200”动态期望，开发组未改业务汇总逻辑；测试侧复跑 204/204/0
+  - 17 条全部收口；无新增失败用例；report/enforce 均 204/204/0
+  - 历史数据 id=241 / ID13 / ID14 只登记不删除；各端重登与隐私解锁待甲方确认
+  - 发布判断（测试组口径）：甲方已决定正式版，测试侧按“有条件放行”处理——保持 report 发布，
+    家庭各端各跑一次后切 enforce；正式上架 / 公网 / 应用商店需另补域名/HTTPS/隐私合规。
+
+九、生产只读 smoke（2026-11-24，测试组复验）
+  - GET http://127.0.0.1:8766/api/health → 200，X-Content-Type-Options: nosniff
+  - GET http://127.0.0.1:8766/api/not-exist → 404，Content-Type: application/json; charset=utf-8，
+    body: {"code":404,"message":"接口不存在"}
+  - GET http://127.0.0.1:8765/ → 200；GET http://127.0.0.1:8767/ → 200
+  - 8766 仍为默认 report，未切 enforce；以上均为 GET 只读，未写生产库。

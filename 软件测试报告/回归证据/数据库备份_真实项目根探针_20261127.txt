@@ -1,0 +1,12 @@
+数据库备份模块 - 真实项目根项目备份探针（测试组 2026-11-27）
+zip=C:\Users\chenl\AppData\Local\Temp\fh-zip-probe\project-backups\proj_20261127_134204_80ce.zip
+zip_bytes=33930052
+entry_count=604
+credential_entries=cinema/.fstest_token.txt
+env_entries=
+key_entries=
+cinema_shots_count=36
+cinema_shots_bytes=3979848
+dist_new_entries=web/dist-new/,web/dist-new/assets/
+token_exp_local=2026-11-12 01:29:36 +08:00
+token_role=4
